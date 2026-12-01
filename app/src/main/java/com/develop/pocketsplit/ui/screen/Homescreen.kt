@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,20 +54,33 @@ fun HomeScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
 
+    LaunchedEffect(state.financeCreationSucceeded) {
+        if (state.financeCreationSucceeded) {
+            showAddDialog = false
+            viewModel.resetFinanceCreationState()
+        }
+    }
+
     HomeContent(
         modifier = modifier,
         state = state,
         onFinanceClick = { onNavigateToFinance(it.id) },
-        onAddClick = { showAddDialog = true }
+        onAddClick = {
+            viewModel.resetFinanceCreationState()
+            showAddDialog = true
+        }
     )
 
     if (showAddDialog) {
         AddFinanceDialog(
-            onDismiss = { showAddDialog = false },
-            onConfirm = { name, isGroup ->
-                viewModel.addFinance(name, isGroup)
+            onDismiss = {
                 showAddDialog = false
-            }
+                viewModel.resetFinanceCreationState()
+            },
+            isSaving = state.isCreatingFinance,
+            submissionError = state.financeCreationError,
+            onInputChanged = viewModel::clearFinanceCreationError,
+            onConfirm = viewModel::createPersonalFinance
         )
     }
 }

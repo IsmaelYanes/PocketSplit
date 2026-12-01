@@ -13,6 +13,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -114,6 +115,53 @@ class FinanceRepositoryTest {
 
         assertEquals(false, finances.first { it.name == "Personal" }.isGroup)
         assertEquals(true, finances.first { it.name == "Grupo" }.isGroup)
+    }
+
+    @Test
+    fun createPersonalFinance_trimsNameAndStoresOpeningBalanceAsPersonal() = runBlocking {
+        repository.createPersonalFinance("  Ahorro  ", openingBalanceCents = 1_234)
+
+        val finance = repository.observeFinances().first().single()
+        assertEquals("Ahorro", finance.name)
+        assertEquals(1234L, finance.openingBalanceCents)
+        assertEquals(false, finance.isGroup)
+    }
+
+    @Test
+    fun createPersonalFinance_defaultsOpeningBalanceToZero() = runBlocking {
+        repository.createPersonalFinance("Cuenta")
+
+        assertEquals(0L, repository.observeFinances().first().single().openingBalanceCents)
+    }
+
+    @Test
+    fun createPersonalFinance_acceptsMaximumLongOpeningBalance() = runBlocking {
+        repository.createPersonalFinance("Cuenta", openingBalanceCents = Long.MAX_VALUE)
+
+        assertEquals(
+            Long.MAX_VALUE,
+            repository.observeFinances().first().single().openingBalanceCents
+        )
+    }
+
+    @Test
+    fun createPersonalFinance_rejectsBlankNameWithoutInserting() = runBlocking {
+        try {
+            repository.createPersonalFinance("   ")
+            fail("Se esperaba rechazar un nombre vacío")
+        } catch (_: IllegalArgumentException) {
+            assertTrue(repository.observeFinances().first().isEmpty())
+        }
+    }
+
+    @Test
+    fun createPersonalFinance_rejectsNegativeOpeningBalanceWithoutInserting() = runBlocking {
+        try {
+            repository.createPersonalFinance("Cuenta", openingBalanceCents = -1)
+            fail("Se esperaba rechazar un saldo negativo")
+        } catch (_: IllegalArgumentException) {
+            assertTrue(repository.observeFinances().first().isEmpty())
+        }
     }
 
     @Test
