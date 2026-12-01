@@ -55,6 +55,8 @@
     <string name="finance_amount_label">Importe</string>
     <string name="finance_amount_invalid">Usa un importe mayor que cero con hasta dos decimales.</string>
     <string name="finance_transaction_save_error">No se pudo guardar el movimiento. Inténtalo de nuevo.</string>
+    <string name="finance_balance_overflow">El balance supera el límite que puede representarse con precisión.</string>
+    <string name="finance_balance_error">No se pudo calcular el balance.</string>
     <string name="finance_income">Ingreso</string>
     <string name="finance_expense">Gasto</string>
     <string name="finance_save">Guardar Transacción</string>

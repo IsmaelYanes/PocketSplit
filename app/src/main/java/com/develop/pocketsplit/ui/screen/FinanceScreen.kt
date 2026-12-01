@@ -37,8 +37,9 @@ fun FinanceScreen(
 
     val finance by viewModel.finance.collectAsStateWithLifecycle()
     val transactions by viewModel.transactions.collectAsStateWithLifecycle()
-    val balanceCents by viewModel.balanceCents.collectAsStateWithLifecycle()
+    val balanceState by viewModel.balanceState.collectAsStateWithLifecycle()
     val transactionEntryState by viewModel.transactionEntryState.collectAsStateWithLifecycle()
+    val balanceCents = balanceState.balanceCents
     val displayName = finance?.name ?: stringResource(R.string.finance_name_placeholder)
     var menuExpanded by remember { mutableStateOf(false) }
     var showRename by rememberSaveable { mutableStateOf(false) }
@@ -102,11 +103,23 @@ fun FinanceScreen(
                     text = stringResource(R.string.finance_total_balance),
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Text(
-                    text = EuroCurrencyFormatter.formatCents(balanceCents),
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = if (balanceCents >= 0) Color(0xFF2E7D32) else Color(0xFFC62828)
-                )
+                if (balanceCents != null) {
+                    Text(
+                        text = EuroCurrencyFormatter.formatCents(balanceCents),
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = if (balanceCents >= 0) {
+                            Color(0xFF2E7D32)
+                        } else {
+                            Color(0xFFC62828)
+                        }
+                    )
+                } else {
+                    Text(
+                        text = balanceState.errorMessage.orEmpty(),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         }
 

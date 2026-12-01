@@ -15,6 +15,8 @@ import com.develop.pocketsplit.model.FinanceTransaction
 import com.develop.pocketsplit.ui.navigation.Routes
 import com.develop.pocketsplit.util.EuroAmountParser
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,8 +40,35 @@ class FinanceViewModel(
         transactionRepository.observeTransactions(financeId)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val balanceCents: StateFlow<Long> = financeRepository.observeBalanceCents(financeId)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
+    val balanceState: StateFlow<FinanceBalanceState> =
+        financeRepository.observeBalanceCents(financeId)
+            .map { FinanceBalanceState(balanceCents = it) }
+            .catch { error ->
+                when (error) {
+                    is ArithmeticException -> emit(
+                        FinanceBalanceState(
+                            balanceCents = null,
+                            errorMessage = getApplication<Application>().getString(
+                                R.string.finance_balance_overflow
+                            )
+                        )
+                    )
+                    is SQLiteException -> emit(
+                        FinanceBalanceState(
+                            balanceCents = null,
+                            errorMessage = getApplication<Application>().getString(
+                                R.string.finance_balance_error
+                            )
+                        )
+                    )
+                    else -> throw error
+                }
+            }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5_000),
+                FinanceBalanceState()
+            )
 
     private val _transactionEntryState = MutableStateFlow(TransactionEntryState())
     val transactionEntryState: StateFlow<TransactionEntryState> =
@@ -123,4 +152,9 @@ data class TransactionEntryState(
     val isSaving: Boolean = false,
     val errorMessage: String? = null,
     val succeeded: Boolean = false
+)
+
+data class FinanceBalanceState(
+    val balanceCents: Long? = 0L,
+    val errorMessage: String? = null
 )
