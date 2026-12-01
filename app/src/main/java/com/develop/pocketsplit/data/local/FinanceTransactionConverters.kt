@@ -1,6 +1,7 @@
 package com.develop.pocketsplit.data.local
 
 import androidx.room.TypeConverter
+import com.develop.pocketsplit.domain.SplitMethod
 import com.develop.pocketsplit.model.CategoryType
 
 class FinanceTransactionConverters {
@@ -9,4 +10,10 @@ class FinanceTransactionConverters {
 
     @TypeConverter
     fun stringToCategoryType(value: String): CategoryType = CategoryType.valueOf(value)
+
+    @TypeConverter
+    fun splitMethodToString(method: SplitMethod): String = method.name
+
+    @TypeConverter
+    fun stringToSplitMethod(value: String): SplitMethod = SplitMethod.valueOf(value)
 }

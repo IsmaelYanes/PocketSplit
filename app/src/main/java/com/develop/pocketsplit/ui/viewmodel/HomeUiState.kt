@@ -7,5 +7,8 @@ data class HomeUiState(
     val isLoading: Boolean = true,
     val isCreatingFinance: Boolean = false,
     val financeCreationError: String? = null,
-    val financeCreationSucceeded: Boolean = false
+    val financeCreationSucceeded: Boolean = false,
+    val isCreatingGroup: Boolean = false,
+    val groupCreationError: String? = null,
+    val groupCreationSucceeded: Boolean = false
 )

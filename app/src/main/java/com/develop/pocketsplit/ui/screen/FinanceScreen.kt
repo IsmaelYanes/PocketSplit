@@ -39,6 +39,12 @@ fun FinanceScreen(
     val transactions by viewModel.transactions.collectAsStateWithLifecycle()
     val balanceState by viewModel.balanceState.collectAsStateWithLifecycle()
     val transactionEntryState by viewModel.transactionEntryState.collectAsStateWithLifecycle()
+
+    if (finance?.isGroup == true) {
+        GroupFinanceScreen(modifier = modifier, onBack = onBack)
+        return
+    }
+
     val balanceCents = balanceState.balanceCents
     val displayName = finance?.name ?: stringResource(R.string.finance_name_placeholder)
     var menuExpanded by remember { mutableStateOf(false) }

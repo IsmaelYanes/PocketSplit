@@ -36,7 +36,11 @@ class FinanceMigrationTest {
             context,
             PocketSplitDatabase::class.java,
             databaseName
-        ).addMigrations(PocketSplitDatabase.MIGRATION_1_2).build()
+        ).addMigrations(
+            PocketSplitDatabase.MIGRATION_1_2,
+            PocketSplitDatabase.MIGRATION_2_3,
+            PocketSplitDatabase.MIGRATION_3_4
+        ).build()
 
         try {
             val migrated = database.openHelper.writableDatabase
@@ -62,6 +66,16 @@ class FinanceMigrationTest {
                     "AND name = 'finance_transactions'"
             ).use { it.moveToFirst() }
             assertTrue(transactionTableExists)
+
+            val groupTablesExist = migrated.query(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' " +
+                    "AND name IN ('group_participants', 'shared_expenses', " +
+                    "'expense_shares', 'settlements')"
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                cursor.getInt(0) == 4
+            }
+            assertTrue(groupTablesExist)
 
             val transactionIndexExists = migrated.query(
                 "PRAGMA index_list(finance_transactions)"
