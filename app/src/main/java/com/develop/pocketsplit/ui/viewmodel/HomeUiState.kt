@@ -4,5 +4,8 @@ import com.develop.pocketsplit.model.Finance
 
 data class HomeUiState(
     val finances: List<Finance> = emptyList(),
-    val isLoading: Boolean = true
+    val isLoading: Boolean = true,
+    val isCreatingFinance: Boolean = false,
+    val financeCreationError: String? = null,
+    val financeCreationSucceeded: Boolean = false
 )

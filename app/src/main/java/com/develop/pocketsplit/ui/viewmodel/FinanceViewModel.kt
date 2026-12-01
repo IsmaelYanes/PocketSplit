@@ -1,25 +1,25 @@
 package com.develop.pocketsplit.ui.viewmodel
 
 import android.app.Application
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import android.database.sqlite.SQLiteException
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import com.develop.pocketsplit.data.PocketSplitDatabaseLocal
+import com.develop.pocketsplit.R
 import com.develop.pocketsplit.data.local.PocketSplitDatabase
 import com.develop.pocketsplit.data.repository.FinanceRepository
-import com.develop.pocketsplit.model.Category
+import com.develop.pocketsplit.data.repository.FinanceTransactionRepository
 import com.develop.pocketsplit.model.CategoryType
 import com.develop.pocketsplit.model.Finance
-import com.develop.pocketsplit.model.Transaction
+import com.develop.pocketsplit.model.FinanceTransaction
 import com.develop.pocketsplit.ui.navigation.Routes
+import com.develop.pocketsplit.util.EuroAmountParser
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-
 
 class FinanceViewModel(
     application: Application,
@@ -27,52 +27,100 @@ class FinanceViewModel(
 ) : AndroidViewModel(application) {
 
     private val financeId: String = checkNotNull(savedStateHandle[Routes.FINANCE_ID_ARG])
-    private val repository = FinanceRepository(PocketSplitDatabase.getInstance(application))
+    private val database = PocketSplitDatabase.getInstance(application)
+    private val financeRepository = FinanceRepository(database)
+    private val transactionRepository = FinanceTransactionRepository(database)
 
-    val finance: StateFlow<Finance?> = repository.observeFinance(financeId)
+    val finance: StateFlow<Finance?> = financeRepository.observeFinance(financeId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    // Estados observables para la interfaz
-    var transactions by mutableStateOf(PocketSplitDatabaseLocal.transactions.toList())
-        private set
+    val transactions: StateFlow<List<FinanceTransaction>> =
+        transactionRepository.observeTransactions(financeId)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    var categories: List<Category> by mutableStateOf(PocketSplitDatabaseLocal.categories.toList())
-        private set
+    val balanceCents: StateFlow<Long> = financeRepository.observeBalanceCents(financeId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
 
-    var currentBalance by mutableStateOf(PocketSplitDatabaseLocal.getBalance())
-        private set
+    private val _transactionEntryState = MutableStateFlow(TransactionEntryState())
+    val transactionEntryState: StateFlow<TransactionEntryState> =
+        _transactionEntryState.asStateFlow()
 
-    // Registrar una nueva transacción
-    fun addTransaction(categoryId: String, amount: Double, type: CategoryType, description: String) {
-        val currentUser = PocketSplitDatabaseLocal.users.firstOrNull() ?: return
+    fun addTransaction(amountText: String, type: CategoryType, description: String) {
+        if (_transactionEntryState.value.isSaving) return
 
-        val newTransaction = Transaction(
-            userId = currentUser.id,
-            categoryId = categoryId,
-            amount = amount,
-            type = type,
-            description = description
-        )
+        val amountCents = EuroAmountParser.parseToCents(amountText)
+        if (amountCents == null || amountCents <= 0) {
+            _transactionEntryState.value = TransactionEntryState(
+                errorMessage = getApplication<Application>().getString(
+                    R.string.finance_amount_invalid
+                )
+            )
+            return
+        }
 
-        PocketSplitDatabaseLocal.addTransaction(newTransaction)
+        val trimmedDescription = description.trim()
+        if (trimmedDescription.isEmpty()) {
+            _transactionEntryState.value = TransactionEntryState(
+                errorMessage = getApplication<Application>().getString(
+                    R.string.finance_description_required
+                )
+            )
+            return
+        }
 
-        // Actualizar estados para refrescar la UI
-        transactions = PocketSplitDatabaseLocal.transactions.toList()
-        currentBalance = PocketSplitDatabaseLocal.getBalance()
+        _transactionEntryState.value = TransactionEntryState(isSaving = true)
+        viewModelScope.launch {
+            try {
+                transactionRepository.add(
+                    financeId = financeId,
+                    amountCents = amountCents,
+                    type = type,
+                    description = trimmedDescription
+                )
+                _transactionEntryState.value = TransactionEntryState(succeeded = true)
+            } catch (error: IllegalArgumentException) {
+                _transactionEntryState.value = TransactionEntryState(
+                    errorMessage = error.message
+                        ?: getApplication<Application>().getString(R.string.finance_invalid_data)
+                )
+            } catch (_: SQLiteException) {
+                _transactionEntryState.value = TransactionEntryState(
+                    errorMessage = getApplication<Application>().getString(
+                        R.string.finance_transaction_save_error
+                    )
+                )
+            }
+        }
     }
 
-    // Renombrar la finanza
+    fun clearTransactionEntryError() {
+        if (!_transactionEntryState.value.isSaving) {
+            _transactionEntryState.value = _transactionEntryState.value.copy(errorMessage = null)
+        }
+    }
+
+    fun resetTransactionEntryState() {
+        if (!_transactionEntryState.value.isSaving) {
+            _transactionEntryState.value = TransactionEntryState()
+        }
+    }
+
     fun renameFinance(newName: String) {
         val current = finance.value ?: return
         if (newName.isBlank()) return
-        viewModelScope.launch { repository.renameFinance(current, newName) }
+        viewModelScope.launch { financeRepository.renameFinance(current, newName) }
     }
 
-    // Borrar la finanza
     fun deleteFinance(onDeleted: () -> Unit) {
         viewModelScope.launch {
-            repository.deleteFinance(financeId)
+            financeRepository.deleteFinance(financeId)
             onDeleted()
         }
     }
 }
+
+data class TransactionEntryState(
+    val isSaving: Boolean = false,
+    val errorMessage: String? = null,
+    val succeeded: Boolean = false
+)

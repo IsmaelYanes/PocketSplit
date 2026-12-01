@@ -3,6 +3,7 @@ package com.develop.pocketsplit.ui.screen
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
@@ -13,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -21,6 +23,7 @@ import com.develop.pocketsplit.model.CategoryType
 import com.develop.pocketsplit.ui.components.ConfirmDeleteDialog
 import com.develop.pocketsplit.ui.components.RenameFinanceDialog
 import com.develop.pocketsplit.ui.viewmodel.FinanceViewModel
+import com.develop.pocketsplit.util.EuroCurrencyFormatter
 
 @Composable
 fun FinanceScreen(
@@ -33,13 +36,21 @@ fun FinanceScreen(
     var selectedType by remember { mutableStateOf(CategoryType.EXPENSE) }
 
     val finance by viewModel.finance.collectAsStateWithLifecycle()
+    val transactions by viewModel.transactions.collectAsStateWithLifecycle()
+    val balanceCents by viewModel.balanceCents.collectAsStateWithLifecycle()
+    val transactionEntryState by viewModel.transactionEntryState.collectAsStateWithLifecycle()
     val displayName = finance?.name ?: stringResource(R.string.finance_name_placeholder)
     var menuExpanded by remember { mutableStateOf(false) }
     var showRename by rememberSaveable { mutableStateOf(false) }
     var showDelete by rememberSaveable { mutableStateOf(false) }
 
-    // Seleccionamos por defecto la primera categoría disponible
-    val selectedCategory = viewModel.categories.firstOrNull()
+    LaunchedEffect(transactionEntryState.succeeded) {
+        if (transactionEntryState.succeeded) {
+            description = ""
+            amountText = ""
+            viewModel.resetTransactionEntryState()
+        }
+    }
 
     Column(
         modifier = modifier // 2. Usamos el modifier recibido del Scaffold
@@ -92,9 +103,9 @@ fun FinanceScreen(
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    text = "$${viewModel.currentBalance}",
+                    text = EuroCurrencyFormatter.formatCents(balanceCents),
                     style = MaterialTheme.typography.headlineLarge,
-                    color = if (viewModel.currentBalance >= 0) Color(0xFF2E7D32) else Color(0xFFC62828)
+                    color = if (balanceCents >= 0) Color(0xFF2E7D32) else Color(0xFFC62828)
                 )
             }
         }
@@ -110,18 +121,29 @@ fun FinanceScreen(
 
         OutlinedTextField(
             value = description,
-            onValueChange = { description = it },
+            onValueChange = {
+                description = it
+                viewModel.clearTransactionEntryError()
+            },
             label = { Text(stringResource(R.string.finance_description_label)) },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !transactionEntryState.isSaving,
+            singleLine = true
         )
 
         Spacer(modifier = Modifier.height(8.dp))
 
         OutlinedTextField(
             value = amountText,
-            onValueChange = { amountText = it },
+            onValueChange = {
+                amountText = it
+                viewModel.clearTransactionEntryError()
+            },
             label = { Text(stringResource(R.string.finance_amount_label)) },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !transactionEntryState.isSaving,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -129,13 +151,19 @@ fun FinanceScreen(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Button(
                 onClick = { selectedType = CategoryType.INCOME },
-                colors = ButtonDefaults.buttonColors(containerColor = if (selectedType == CategoryType.INCOME) Color.Green else Color.Gray)
+                enabled = !transactionEntryState.isSaving,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (selectedType == CategoryType.INCOME) Color.Green else Color.Gray
+                )
             ) {
                 Text(stringResource(R.string.finance_income))
             }
             Button(
                 onClick = { selectedType = CategoryType.EXPENSE },
-                colors = ButtonDefaults.buttonColors(containerColor = if (selectedType == CategoryType.EXPENSE) Color.Red else Color.Gray)
+                enabled = !transactionEntryState.isSaving,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (selectedType == CategoryType.EXPENSE) Color.Red else Color.Gray
+                )
             ) {
                 Text(stringResource(R.string.finance_expense))
             }
@@ -144,22 +172,27 @@ fun FinanceScreen(
         Spacer(modifier = Modifier.height(8.dp))
 
         Button(
-            onClick = {
-                val amount = amountText.toDoubleOrNull() ?: 0.0
-                if (amount > 0 && description.isNotBlank() && selectedCategory != null) {
-                    viewModel.addTransaction(
-                        categoryId = selectedCategory.id,
-                        amount = amount,
-                        type = selectedType,
-                        description = description
-                    )
-                    description = ""
-                    amountText = ""
-                }
-            },
-            modifier = Modifier.fillMaxWidth()
+            onClick = { viewModel.addTransaction(amountText, selectedType, description) },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !transactionEntryState.isSaving
         ) {
-            Text(stringResource(R.string.finance_save))
+            Text(
+                stringResource(
+                    if (transactionEntryState.isSaving) {
+                        R.string.common_saving
+                    } else {
+                        R.string.finance_save
+                    }
+                )
+            )
+        }
+
+        if (transactionEntryState.errorMessage != null) {
+            Text(
+                text = transactionEntryState.errorMessage.orEmpty(),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 8.dp)
+            )
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -172,7 +205,7 @@ fun FinanceScreen(
         Spacer(modifier = Modifier.height(8.dp))
 
         LazyColumn(modifier = Modifier.fillMaxSize()) {
-            items(viewModel.transactions) { transaction ->
+            items(transactions, key = { it.id }) { transaction ->
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -188,8 +221,13 @@ fun FinanceScreen(
                             Text(text = transaction.description, style = MaterialTheme.typography.bodyLarge)
                             Text(text = transaction.date, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                         }
+                        val signedAmount = if (transaction.type == CategoryType.INCOME) {
+                            "+${EuroCurrencyFormatter.formatCents(transaction.amountCents)}"
+                        } else {
+                            "−${EuroCurrencyFormatter.formatCents(transaction.amountCents)}"
+                        }
                         Text(
-                            text = "${if (transaction.type == CategoryType.INCOME) "+" else "-"}$${transaction.amount}",
+                            text = signedAmount,
                             color = if (transaction.type == CategoryType.INCOME) Color(0xFF2E7D32) else Color(0xFFC62828),
                             style = MaterialTheme.typography.bodyLarge
                         )

@@ -10,13 +10,20 @@
 
     <!-- Pantalla de inicio -->
     <string name="home_subtitle">Tus gestiones</string>
-    <string name="home_add">Añadir gestión</string>
+    <string name="home_add">Añadir cuenta</string>
     <string name="home_empty">Aún no tienes gestiones.</string>
 
     <!-- Diálogo de creación-->
     <string name="finance_name_label">Nombre</string>
     <string name="finance_is_group">Gestión grupal</string>
+    <string name="finance_create_title">Crear cuenta individual</string>
+    <string name="finance_opening_balance_label">Saldo inicial (opcional)</string>
+    <string name="finance_name_required">Introduce un nombre para la cuenta.</string>
+    <string name="finance_opening_balance_invalid">Usa un importe no negativo con hasta dos decimales.</string>
+    <string name="finance_invalid_data">Revisa los datos de la cuenta.</string>
+    <string name="finance_create_error">No se pudo guardar la cuenta. Inténtalo de nuevo.</string>
     <string name="common_create">Crear</string>
+    <string name="common_saving">Guardando…</string>
     <string name="common_cancel">Cancelar</string>
 
     <!-- Diálogo de renombre -->
@@ -28,7 +35,7 @@
     <!-- Diálogo de eliminación -->
     <string name="finance_delete">Eliminar</string>
     <string name="finance_delete_title">Eliminar gestión</string>
-    <string name="finance_delete_message">Se eliminará «%1$s». Esta acción no se puede deshacer.</string>
+    <string name="finance_delete_message">Se eliminará «%1$s» y todos sus movimientos asociados. Esta acción no se puede deshacer.</string>
 
     <!-- Navegación inferior -->
     <string name="navigation_home">Inicio</string>
@@ -41,10 +48,13 @@
     <!-- Pantalla de finanzas -->
     <string name="finance_name_placeholder">Nombre de la finanza</string>
     <string name="finance_back">Volver</string>
-    <string name="finance_total_balance">Balance Total</string>
+    <string name="finance_total_balance">Balance de la cuenta</string>
     <string name="finance_add_title">Agregar Movimiento</string>
     <string name="finance_description_label">Descripción (ej. Café, Nómina)</string>
-    <string name="finance_amount_label">Monto</string>
+    <string name="finance_description_required">Introduce una descripción para el movimiento.</string>
+    <string name="finance_amount_label">Importe</string>
+    <string name="finance_amount_invalid">Usa un importe mayor que cero con hasta dos decimales.</string>
+    <string name="finance_transaction_save_error">No se pudo guardar el movimiento. Inténtalo de nuevo.</string>
     <string name="finance_income">Ingreso</string>
     <string name="finance_expense">Gasto</string>
     <string name="finance_save">Guardar Transacción</string>
