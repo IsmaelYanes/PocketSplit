@@ -27,9 +27,9 @@ import com.develop.pocketsplit.util.EuroCurrencyFormatter
 
 @Composable
 fun FinanceScreen(
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: FinanceViewModel = viewModel(),
-    onBack: () -> Unit
+    viewModel: FinanceViewModel = viewModel()
 ) {
     var description by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
