@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.develop.pocketsplit.model.Finance
 import com.develop.pocketsplit.model.FinanceTransaction
 
-@Database(entities = [Finance::class, FinanceTransaction::class], version = 2, exportSchema = false)
+@Database(entities = [Finance::class, FinanceTransaction::class], version = 3, exportSchema = false)
 @TypeConverters(FinanceTransactionConverters::class)
 abstract class PocketSplitDatabase : RoomDatabase() {
 
@@ -43,6 +43,18 @@ abstract class PocketSplitDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE finances ADD COLUMN ownerId TEXT NOT NULL DEFAULT ''")
+                database.execSQL("ALTER TABLE finances ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
+                database.execSQL("ALTER TABLE finances ADD COLUMN syncState TEXT NOT NULL DEFAULT 'PENDING'")
+                database.execSQL("ALTER TABLE finances ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0")
+                database.execSQL("UPDATE finances SET updatedAt = createdAt")
+                database.execSQL("ALTER TABLE finance_transactions ADD COLUMN ownerId TEXT NOT NULL DEFAULT ''")
+                database.execSQL("ALTER TABLE finance_transactions ADD COLUMN syncState TEXT NOT NULL DEFAULT 'PENDING'")
+            }
+        }
+
         @Volatile private var INSTANCE: PocketSplitDatabase? = null
 
         fun getInstance(context: Context): PocketSplitDatabase =
@@ -52,7 +64,7 @@ abstract class PocketSplitDatabase : RoomDatabase() {
                     PocketSplitDatabase::class.java,
                     "pocketsplit.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }
