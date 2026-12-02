@@ -73,6 +73,12 @@ dependencies {
     // Permite usar .await() sobre las Task de Firebase dentro de corrutinas
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
 
+    // Sincronización en segundo plano con restricción de red
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+
+    // Ciclo de vida de todo el proceso (app en primer plano / segundo plano)
+    implementation("androidx.lifecycle:lifecycle-process:2.8.7")
+
     // Tests unitarios (validación de credenciales)
     testImplementation("junit:junit:4.13.2")
 
