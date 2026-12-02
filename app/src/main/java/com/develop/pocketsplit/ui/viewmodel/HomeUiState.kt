@@ -7,5 +7,9 @@ data class HomeUiState(
     val isLoading: Boolean = true,
     val isCreatingFinance: Boolean = false,
     val financeCreationError: String? = null,
-    val financeCreationSucceeded: Boolean = false
+    val financeCreationSucceeded: Boolean = false,
+    val isRefreshing: Boolean = false,
+    val refreshFailed: Boolean = false,
+    /** Cambios locales aún no subidos a la nube. */
+    val pendingChanges: Int = 0
 )
