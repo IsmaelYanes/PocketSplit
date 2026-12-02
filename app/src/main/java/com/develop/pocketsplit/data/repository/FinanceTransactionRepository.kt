@@ -1,11 +1,18 @@
 package com.develop.pocketsplit.data.repository
 
 import com.develop.pocketsplit.data.local.PocketSplitDatabase
+import com.develop.pocketsplit.data.sync.FirebaseOwnerProvider
+import com.develop.pocketsplit.data.sync.OwnerProvider
+import com.develop.pocketsplit.data.sync.SyncTrigger
 import com.develop.pocketsplit.model.CategoryType
 import com.develop.pocketsplit.model.FinanceTransaction
 import kotlinx.coroutines.flow.Flow
 
-class FinanceTransactionRepository(database: PocketSplitDatabase) {
+class FinanceTransactionRepository(
+    database: PocketSplitDatabase,
+    private val owner: OwnerProvider = FirebaseOwnerProvider(),
+    private val syncTrigger: SyncTrigger = SyncTrigger.None
+) {
 
     private val financeDao = database.financeDao()
     private val transactionDao = database.financeTransactionDao()
@@ -30,8 +37,10 @@ class FinanceTransactionRepository(database: PocketSplitDatabase) {
                 financeId = financeId,
                 amountCents = amountCents,
                 type = type,
-                description = trimmedDescription
+                description = trimmedDescription,
+                ownerId = owner.current()
             )
         )
+        syncTrigger.requestSync()
     }
 }
