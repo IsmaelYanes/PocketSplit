@@ -7,6 +7,7 @@ import com.develop.pocketsplit.model.SyncState
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -57,6 +58,20 @@ class FinanceRemoteDataSource(
             finances(uid).document(financeId).delete().await()
         }
 
+    /**
+     * Borra todos los datos del usuario en la nube (movimientos y finanzas).
+     * Lee con Source.SERVER: sin conexión falla en lugar de usar la caché, para no dar
+     * por borrado algo que sigue en el servidor.
+     */
+    suspend fun deleteAllUserData(uid: String) = withDeadline(DELETE_ACCOUNT_TIMEOUT_MS) {
+        val references = transactions(uid).get(Source.SERVER).await().documents.map { it.reference } +
+                finances(uid).get(Source.SERVER).await().documents.map { it.reference }
+
+        references.chunked(BATCH_LIMIT).forEach { chunk ->
+            firestore.batch().apply { chunk.forEach { delete(it) } }.commit().await()
+        }
+    }
+
     // ------------------------------------------------------------- lectura
 
     fun observeFinances(uid: String): Flow<RemoteSnapshot<Finance>> =
@@ -91,9 +106,12 @@ class FinanceRemoteDataSource(
      * Se limita la espera y se falla con IOException: la escritura sigue encolada en el SDK
      * y es idempotente (mismo id), así que reintentar no duplica nada.
      */
-    private suspend fun withDeadline(block: suspend () -> Unit) {
-        withTimeoutOrNull(WRITE_TIMEOUT_MS) { block() }
-            ?: throw IOException("Firestore no respondió en $WRITE_TIMEOUT_MS ms")
+    private suspend fun withDeadline(
+        timeoutMs: Long = WRITE_TIMEOUT_MS,
+        block: suspend () -> Unit
+    ) {
+        withTimeoutOrNull(timeoutMs) { block() }
+            ?: throw IOException("Firestore no respondió en $timeoutMs ms")
     }
 
     // ------------------------------------------------------------- mapeo
@@ -152,6 +170,7 @@ class FinanceRemoteDataSource(
 
     private companion object {
         const val WRITE_TIMEOUT_MS = 20_000L
+        const val DELETE_ACCOUNT_TIMEOUT_MS = 60_000L
         const val BATCH_LIMIT = 400 // Firestore admite 500 operaciones por lote
     }
 }

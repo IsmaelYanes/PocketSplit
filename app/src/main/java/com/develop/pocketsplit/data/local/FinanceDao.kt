@@ -55,4 +55,8 @@ interface FinanceDao {
 
     @Query("SELECT COUNT(*) FROM finances WHERE ownerId = :ownerId AND syncState = 'PENDING'")
     fun observePendingCount(ownerId: String): Flow<Int>
+
+    /** Borra todas las finanzas del usuario; los movimientos caen por la cascada. */
+    @Query("DELETE FROM finances WHERE ownerId = :ownerId")
+    suspend fun deleteByOwner(ownerId: String)
 }

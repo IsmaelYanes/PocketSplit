@@ -32,4 +32,9 @@ object SyncScheduler {
         val appContext = context.applicationContext
         return SyncTrigger { requestSync(appContext) }
     }
+
+    /** Cancela la subida pendiente (p. ej. al borrar la cuenta). */
+    fun cancel(context: Context) {
+        WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_NAME)
+    }
 }
