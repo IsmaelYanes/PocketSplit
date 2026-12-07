@@ -11,5 +11,12 @@ data class Finance(
     val name: String,
     val isGroup: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
-    @ColumnInfo(defaultValue = "0") val openingBalanceCents: Long = 0
+    @ColumnInfo(defaultValue = "0") val openingBalanceCents: Long = 0,
+    /** uid de Firebase del propietario; "" = creada sin cuenta. */
+    val ownerId: String = "",
+    /** Última modificación (ms). Ante un conflicto gana la más reciente. */
+    val updatedAt: Long = System.currentTimeMillis(),
+    val syncState: SyncState = SyncState.PENDING,
+    /** Borrado lógico: se conserva hasta confirmar el borrado en Firestore. */
+    val deleted: Boolean = false
 )

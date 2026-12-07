@@ -31,7 +31,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 class AuthRepository(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
-    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
+    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
+    private val deleteUserData: suspend (ownerId: String) -> Unit = {}
 ) {
 
     private val users get() = firestore.collection(USERS_COLLECTION)
@@ -154,13 +155,15 @@ class AuthRepository(
     // -------------------------------------------------------------- DELETE
 
     /**
-     * Elimina la cuenta y su perfil. Firebase exige una sesión reciente para borrar
-     * una cuenta, por lo que se reautentica con la contraseña antes de nada.
+     * Elimina la cuenta, sus datos y su perfil. Firebase exige una sesión reciente para
+     * borrar una cuenta, por lo que se reautentica con la contraseña antes de nada.
+     * Los datos se borran antes que el usuario: las reglas de Firestore exigen sesión.
      */
     suspend fun deleteAccount(password: String): Result<Unit> = safeCall {
         val firebaseUser = auth.currentUser ?: throw NotLoggedInException()
 
         reauthenticate(firebaseUser, password)
+        deleteUserData(firebaseUser.uid)
         saveProfile { users.document(firebaseUser.uid).delete() }
         firebaseUser.delete().await()
         Unit

@@ -9,6 +9,7 @@ import com.develop.pocketsplit.R
 import com.develop.pocketsplit.data.local.PocketSplitDatabase
 import com.develop.pocketsplit.data.repository.FinanceRepository
 import com.develop.pocketsplit.data.repository.FinanceTransactionRepository
+import com.develop.pocketsplit.data.sync.SyncScheduler
 import com.develop.pocketsplit.model.CategoryType
 import com.develop.pocketsplit.model.Finance
 import com.develop.pocketsplit.model.FinanceTransaction
@@ -30,8 +31,10 @@ class FinanceViewModel(
 
     private val financeId: String = checkNotNull(savedStateHandle[Routes.FINANCE_ID_ARG])
     private val database = PocketSplitDatabase.getInstance(application)
-    private val financeRepository = FinanceRepository(database)
-    private val transactionRepository = FinanceTransactionRepository(database)
+    private val syncTrigger = SyncScheduler.trigger(application)
+    private val financeRepository = FinanceRepository(database, syncTrigger = syncTrigger)
+    private val transactionRepository =
+        FinanceTransactionRepository(database, syncTrigger = syncTrigger)
 
     val finance: StateFlow<Finance?> = financeRepository.observeFinance(financeId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

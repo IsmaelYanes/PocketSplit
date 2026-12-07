@@ -7,34 +7,80 @@ import androidx.lifecycle.viewModelScope
 import com.develop.pocketsplit.R
 import com.develop.pocketsplit.data.local.PocketSplitDatabase
 import com.develop.pocketsplit.data.repository.FinanceRepository
+import com.develop.pocketsplit.data.repository.SyncRepository
+import com.develop.pocketsplit.data.sync.FirebaseOwnerProvider
+import com.develop.pocketsplit.data.sync.SyncScheduler
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val repository =
-        FinanceRepository(PocketSplitDatabase.getInstance(application))
+    private val database = PocketSplitDatabase.getInstance(application)
+    private val owner = FirebaseOwnerProvider()
+    private val repository = FinanceRepository(
+        database = database,
+        owner = owner,
+        syncTrigger = SyncScheduler.trigger(application)
+    )
+    private val syncRepository = SyncRepository(database)
 
     private val financeCreationState = MutableStateFlow(FinanceCreationState())
+    private val refreshState = MutableStateFlow(RefreshState())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val pendingChanges: Flow<Int> = owner.observe().flatMapLatest { ownerId ->
+        if (ownerId.isEmpty()) flowOf(0) else syncRepository.observePendingCount(ownerId)
+    }
 
     val uiState: StateFlow<HomeUiState> = combine(
         repository.observeFinances(),
-        financeCreationState
-    ) { finances, creation ->
+        financeCreationState,
+        refreshState,
+        pendingChanges
+    ) { finances, creation, refresh, pending ->
         HomeUiState(
             finances = finances,
             isLoading = false,
             isCreatingFinance = creation.isCreating,
             financeCreationError = creation.errorMessage,
-            financeCreationSucceeded = creation.succeeded
+            financeCreationSucceeded = creation.succeeded,
+            isRefreshing = refresh.isRefreshing,
+            refreshFailed = refresh.failed,
+            pendingChanges = pending
         )
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+
+    /** Pull-to-refresh: fuerza la subida de pendientes y avisa si no hay conexión. */
+    fun refresh() {
+        val ownerId = owner.current()
+        if (ownerId.isEmpty() || refreshState.value.isRefreshing) return // invitado: nada que sincronizar
+
+        refreshState.value = RefreshState(isRefreshing = true)
+        viewModelScope.launch {
+            val synced = try {
+                withTimeoutOrNull(REFRESH_TIMEOUT_MS) {
+                    syncRepository.pushPending(ownerId)
+                    true
+                } ?: false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            refreshState.value = RefreshState(failed = !synced)
+        }
+    }
 
     fun createPersonalFinance(name: String, openingBalanceCents: Long) {
         if (financeCreationState.value.isCreating) return
@@ -68,10 +114,19 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             financeCreationState.value = FinanceCreationState()
         }
     }
+
+    private companion object {
+        const val REFRESH_TIMEOUT_MS = 10_000L
+    }
 }
 
 private data class FinanceCreationState(
     val isCreating: Boolean = false,
     val errorMessage: String? = null,
     val succeeded: Boolean = false
+)
+
+private data class RefreshState(
+    val isRefreshing: Boolean = false,
+    val failed: Boolean = false
 )

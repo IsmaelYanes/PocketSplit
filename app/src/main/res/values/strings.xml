@@ -112,4 +112,11 @@
     <string name="account_new_password">Nueva contraseña</string>
     <string name="account_email_verification_sent">Te hemos enviado un enlace a %1$s. El correo cambiará cuando lo confirmes.</string>
     <string name="account_password_changed">Contraseña actualizada.</string>
+
+    <!-- Sincronización -->
+    <plurals name="sync_pending_changes">
+        <item quantity="one">%d cambio pendiente de sincronizar</item>
+        <item quantity="other">%d cambios pendientes de sincronizar</item>
+    </plurals>
+    <string name="sync_refresh_failed">Sin conexión con el servidor. Se sincronizará automáticamente al reconectar.</string>
 </resources>

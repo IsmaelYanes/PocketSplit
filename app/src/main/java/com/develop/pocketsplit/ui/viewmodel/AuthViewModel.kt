@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.develop.pocketsplit.data.local.SessionPreferences
 import com.develop.pocketsplit.data.repository.AuthRepository
 import com.develop.pocketsplit.data.repository.toAuthError
+import com.develop.pocketsplit.data.sync.UserDataCleaner
 import com.develop.pocketsplit.model.AuthError
 import com.develop.pocketsplit.model.User
 import com.develop.pocketsplit.util.AuthValidator
@@ -22,7 +23,9 @@ import kotlinx.coroutines.launch
  */
 class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val repository = AuthRepository()
+    private val repository = AuthRepository(
+        deleteUserData = UserDataCleaner(application)::deleteAll
+    )
     private val session = SessionPreferences(application)
 
     private val _uiState = MutableStateFlow(AuthUiState())

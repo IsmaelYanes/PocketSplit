@@ -6,7 +6,9 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.develop.pocketsplit.data.local.PocketSplitDatabase
 import com.develop.pocketsplit.data.repository.FinanceRepository
+import com.develop.pocketsplit.data.sync.SyncTrigger
 import com.develop.pocketsplit.model.Finance
+import com.develop.pocketsplit.model.SyncState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -22,19 +24,25 @@ import org.junit.runner.RunWith
 class FinanceRepositoryTest {
 
     private lateinit var db: PocketSplitDatabase
+
+    /** Repositorio sin sesión (modo invitado, ownerId = ""). */
     private lateinit var repository: FinanceRepository
 
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, PocketSplitDatabase::class.java).build()
-        repository = FinanceRepository(db)
+        repository = FinanceRepository(db, FixedOwnerProvider())
     }
 
     @After
     fun tearDown() {
         db.close()
     }
+
+    /** Repositorio con la sesión del usuario "uid-1". */
+    private fun accountRepository(trigger: SyncTrigger = SyncTrigger.None) =
+        FinanceRepository(db, FixedOwnerProvider(ACCOUNT_OWNER), trigger)
 
     @Test
     fun observeFinances_initiallyEmpty() = runBlocking {
@@ -99,7 +107,7 @@ class FinanceRepositoryTest {
     fun observeFinances_ordersByCreationDate() = runBlocking {
         // Se insertan al revés para comprobar que el orden lo da el ORDER BY
         db.financeDao().insert(Finance(name = "Segunda", isGroup = false, createdAt = 2_000L))
-        db.financeDao().insert(Finance(name = "Primera", isGroup = false,createdAt = 1_000L))
+        db.financeDao().insert(Finance(name = "Primera", isGroup = false, createdAt = 1_000L))
 
         val names = repository.observeFinances().first().map { it.name }
 
@@ -194,5 +202,139 @@ class FinanceRepositoryTest {
 
         val remaining = repository.observeFinances().first()
         assertEquals(listOf("Personal"), remaining.map { it.name })
+    }
+
+    @Test
+    fun addFinance_withoutAccount_isStoredWithEmptyOwnerAndPending() = runBlocking {
+        repository.addFinance("Local", isGroup = false)
+
+        val stored = db.financeDao().getAllByOwner("").single()
+        assertEquals("", stored.ownerId)
+        assertEquals(SyncState.PENDING, stored.syncState)
+        assertEquals(false, stored.deleted)
+    }
+
+    @Test
+    fun addFinance_withAccount_storesOwnerAsPendingAndRequestsSync() = runBlocking {
+        var syncRequests = 0
+        val repo = accountRepository { syncRequests += 1 }
+
+        repo.addFinance("Viaje", isGroup = true)
+
+        val stored = db.financeDao().getAllByOwner(ACCOUNT_OWNER).single()
+        assertEquals(ACCOUNT_OWNER, stored.ownerId)
+        assertEquals(SyncState.PENDING, stored.syncState)
+        assertEquals(1, syncRequests)
+    }
+
+    @Test
+    fun createPersonalFinance_withAccount_requestsSync() = runBlocking {
+        var syncRequests = 0
+        val repo = accountRepository { syncRequests += 1 }
+
+        repo.createPersonalFinance("Ahorro", openingBalanceCents = 500)
+
+        assertEquals(1, syncRequests)
+        assertEquals(ACCOUNT_OWNER, db.financeDao().getAllByOwner(ACCOUNT_OWNER).single().ownerId)
+    }
+
+    @Test
+    fun createPersonalFinance_rejectedInput_doesNotRequestSync() = runBlocking {
+        var syncRequests = 0
+        val repo = accountRepository { syncRequests += 1 }
+
+        try {
+            repo.createPersonalFinance("   ")
+            fail("Se esperaba rechazar un nombre vacío")
+        } catch (_: IllegalArgumentException) {
+            assertEquals(0, syncRequests)
+        }
+    }
+
+    @Test
+    fun renameFinance_marksItPendingWithNewerTimestampAndRequestsSync() = runBlocking {
+        var syncRequests = 0
+        val repo = accountRepository { syncRequests += 1 }
+        db.financeDao().insert(
+            Finance(
+                id = "f1",
+                name = "Piso",
+                ownerId = ACCOUNT_OWNER,
+                updatedAt = 1_000L,
+                syncState = SyncState.SYNCED
+            )
+        )
+        val original = db.financeDao().getById("f1")!!
+
+        repo.renameFinance(original, "Piso compartido")
+
+        val renamed = db.financeDao().getById("f1")!!
+        assertEquals("Piso compartido", renamed.name)
+        assertEquals(SyncState.PENDING, renamed.syncState)
+        assertTrue(renamed.updatedAt > 1_000L)
+        assertEquals(1, syncRequests)
+    }
+
+    @Test
+    fun deleteFinance_withAccount_marksItDeletedAndKeepsTheRowUntilSynced() = runBlocking {
+        var syncRequests = 0
+        val repo = accountRepository { syncRequests += 1 }
+        repo.addFinance("Piso", isGroup = false)
+        val id = repo.observeFinances().first().single().id
+        syncRequests = 0
+
+        repo.deleteFinance(id)
+
+        assertTrue(repo.observeFinances().first().isEmpty())
+        assertNull(repo.observeFinance(id).first())
+        val row = db.financeDao().getAllByOwner(ACCOUNT_OWNER).single()
+        assertTrue(row.deleted)
+        assertEquals(SyncState.PENDING, row.syncState)
+        assertEquals(1, syncRequests)
+    }
+
+    @Test
+    fun deleteFinance_withoutAccount_removesTheRowImmediately() = runBlocking {
+        var syncRequests = 0
+        val guestRepository = FinanceRepository(
+            db,
+            FixedOwnerProvider(),
+            SyncTrigger { syncRequests += 1 }
+        )
+        guestRepository.addFinance("Local", isGroup = false)
+        val id = guestRepository.observeFinances().first().single().id
+        syncRequests = 0
+
+        guestRepository.deleteFinance(id)
+
+        assertTrue(db.financeDao().getAllByOwner("").isEmpty())
+        assertEquals(0, syncRequests)
+    }
+
+    @Test
+    fun observeFinances_onlyShowsTheCurrentOwnersFinances() = runBlocking {
+        db.financeDao().insert(Finance(name = "Mía", ownerId = ACCOUNT_OWNER))
+        db.financeDao().insert(Finance(name = "Ajena", ownerId = "uid-2"))
+        db.financeDao().insert(Finance(name = "Invitado"))
+
+        assertEquals(
+            listOf("Mía"),
+            accountRepository().observeFinances().first().map { it.name }
+        )
+        assertEquals(
+            listOf("Invitado"),
+            repository.observeFinances().first().map { it.name }
+        )
+    }
+
+    @Test
+    fun observeFinance_ofAnotherOwner_emitsNull() = runBlocking {
+        db.financeDao().insert(Finance(id = "f-ajena", name = "Ajena", ownerId = "uid-2"))
+
+        assertNull(accountRepository().observeFinance("f-ajena").first())
+    }
+
+    private companion object {
+        const val ACCOUNT_OWNER = "uid-1"
     }
 }

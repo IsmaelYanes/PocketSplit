@@ -7,7 +7,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.develop.pocketsplit.data.local.PocketSplitDatabase
 import com.develop.pocketsplit.data.repository.FinanceRepository
 import com.develop.pocketsplit.data.repository.FinanceTransactionRepository
+import com.develop.pocketsplit.data.sync.SyncTrigger
 import com.develop.pocketsplit.model.CategoryType
+import com.develop.pocketsplit.model.SyncState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -30,8 +32,8 @@ class FinanceTransactionRepositoryTest {
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, PocketSplitDatabase::class.java).build()
-        financeRepository = FinanceRepository(db)
-        transactionRepository = FinanceTransactionRepository(db)
+        financeRepository = FinanceRepository(db, FixedOwnerProvider())
+        transactionRepository = FinanceTransactionRepository(db, FixedOwnerProvider())
     }
 
     @After
@@ -132,8 +134,8 @@ class FinanceTransactionRepositoryTest {
         var diskDatabase = openDatabase(context, databaseName)
 
         try {
-            var financeRepo = FinanceRepository(diskDatabase)
-            var transactionRepo = FinanceTransactionRepository(diskDatabase)
+            var financeRepo = FinanceRepository(diskDatabase, FixedOwnerProvider())
+            var transactionRepo = FinanceTransactionRepository(diskDatabase, FixedOwnerProvider())
             financeRepo.createPersonalFinance("Viaje", openingBalanceCents = 2_000)
             val finance = financeRepo.observeFinances().first().single()
             transactionRepo.add(finance.id, 500, CategoryType.INCOME, "Reembolso")
@@ -141,8 +143,8 @@ class FinanceTransactionRepositoryTest {
 
             diskDatabase.close()
             diskDatabase = openDatabase(context, databaseName)
-            financeRepo = FinanceRepository(diskDatabase)
-            transactionRepo = FinanceTransactionRepository(diskDatabase)
+            financeRepo = FinanceRepository(diskDatabase, FixedOwnerProvider())
+            transactionRepo = FinanceTransactionRepository(diskDatabase, FixedOwnerProvider())
 
             assertEquals(
                 listOf("Reembolso", "Comida"),
@@ -155,6 +157,63 @@ class FinanceTransactionRepositoryTest {
         }
     }
 
+    @Test
+    fun add_withAccount_storesOwnerAsPendingAndRequestsSync() = runBlocking {
+        var syncRequests = 0
+        val trigger = SyncTrigger { syncRequests += 1 }
+        val accountFinances = FinanceRepository(db, FixedOwnerProvider(ACCOUNT_OWNER), trigger)
+        val accountTransactions =
+            FinanceTransactionRepository(db, FixedOwnerProvider(ACCOUNT_OWNER), trigger)
+        accountFinances.createPersonalFinance("Viaje")
+        val financeId = accountFinances.observeFinances().first().single().id
+        syncRequests = 0
+
+        accountTransactions.add(financeId, 750, CategoryType.EXPENSE, "Cena")
+
+        val stored = db.financeTransactionDao().getByFinanceId(financeId).single()
+        assertEquals(ACCOUNT_OWNER, stored.ownerId)
+        assertEquals(SyncState.PENDING, stored.syncState)
+        assertEquals(1, syncRequests)
+    }
+
+    @Test
+    fun add_withoutAccount_storesEmptyOwnerAsPending() = runBlocking {
+        financeRepository.createPersonalFinance("Local")
+        val financeId = financeRepository.observeFinances().first().single().id
+
+        transactionRepository.add(financeId, 100, CategoryType.INCOME, "Ingreso")
+
+        val stored = db.financeTransactionDao().getByFinanceId(financeId).single()
+        assertEquals("", stored.ownerId)
+        assertEquals(SyncState.PENDING, stored.syncState)
+    }
+
+    @Test
+    fun add_rejectedInput_doesNotRequestSync() = runBlocking {
+        var syncRequests = 0
+        val trigger = SyncTrigger { syncRequests += 1 }
+        val accountTransactions =
+            FinanceTransactionRepository(db, FixedOwnerProvider(ACCOUNT_OWNER), trigger)
+
+        assertRejected { accountTransactions.add("missing", 100, CategoryType.INCOME, "Ingreso") }
+
+        assertEquals(0, syncRequests)
+    }
+
+    @Test
+    fun add_isRejectedForAFinanceMarkedAsDeleted() = runBlocking {
+        val accountFinances = FinanceRepository(db, FixedOwnerProvider(ACCOUNT_OWNER))
+        val accountTransactions =
+            FinanceTransactionRepository(db, FixedOwnerProvider(ACCOUNT_OWNER))
+        accountFinances.createPersonalFinance("Viaje")
+        val financeId = accountFinances.observeFinances().first().single().id
+        accountFinances.deleteFinance(financeId) // borrado lógico: la fila sigue en Room
+
+        assertRejected { accountTransactions.add(financeId, 100, CategoryType.EXPENSE, "Gasto") }
+
+        assertTrue(db.financeTransactionDao().getByFinanceId(financeId).isEmpty())
+    }
+
     private suspend fun assertRejected(block: suspend () -> Unit) {
         try {
             block()
@@ -165,6 +224,13 @@ class FinanceTransactionRepositoryTest {
 
     private fun openDatabase(context: Context, databaseName: String): PocketSplitDatabase =
         Room.databaseBuilder(context, PocketSplitDatabase::class.java, databaseName)
-            .addMigrations(PocketSplitDatabase.MIGRATION_1_2)
+            .addMigrations(
+                PocketSplitDatabase.MIGRATION_1_2,
+                PocketSplitDatabase.MIGRATION_2_3
+            )
             .build()
+
+    private companion object {
+        const val ACCOUNT_OWNER = "uid-1"
+    }
 }
