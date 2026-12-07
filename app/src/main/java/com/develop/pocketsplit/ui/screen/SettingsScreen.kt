@@ -8,19 +8,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Accessibility
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,7 +34,9 @@ import com.develop.pocketsplit.R
 import com.develop.pocketsplit.model.User
 import com.develop.pocketsplit.ui.components.DeleteAccountDialog
 import com.develop.pocketsplit.ui.components.EditNameDialog
+import com.develop.pocketsplit.ui.components.SettingsNotice
 import com.develop.pocketsplit.ui.components.SettingsRow
+import com.develop.pocketsplit.ui.components.SettingsSectionTitle
 import com.develop.pocketsplit.ui.theme.PocketSplitTheme
 import com.develop.pocketsplit.ui.viewmodel.AuthViewModel
 
@@ -38,6 +45,9 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     viewModel: AuthViewModel = viewModel(),
     onOpenAccount: () -> Unit = {},
+    onOpenAppearance: () -> Unit = {},
+    onOpenAccessibility: () -> Unit = {},
+    onResetPreferences: () -> Unit = {},
     onSignedOut: () -> Unit = {},
     onSignIn: () -> Unit = {}
 ) {
@@ -45,11 +55,20 @@ fun SettingsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showEditName by rememberSaveable { mutableStateOf(false) }
     var showDelete by rememberSaveable { mutableStateOf(false) }
+    // Aviso temporal: desaparece al salir de la pantalla.
+    var showResetNotice by remember { mutableStateOf(false) }
 
     SettingsContent(
         user = user,
         modifier = modifier,
+        showResetNotice = showResetNotice,
         onOpenAccountClick = onOpenAccount,
+        onOpenAppearanceClick = onOpenAppearance,
+        onOpenAccessibilityClick = onOpenAccessibility,
+        onResetClick = {
+            onResetPreferences()
+            showResetNotice = true
+        },
         onEditNameClick = { viewModel.clearMessages(); showEditName = true },
         onLogoutClick = {
             viewModel.logout()
@@ -88,7 +107,11 @@ fun SettingsScreen(
 fun SettingsContent(
     user: User?,
     modifier: Modifier = Modifier,
+    showResetNotice: Boolean = false,
     onOpenAccountClick: () -> Unit = {},
+    onOpenAppearanceClick: () -> Unit = {},
+    onOpenAccessibilityClick: () -> Unit = {},
+    onResetClick: () -> Unit = {},
     onEditNameClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
     onDeleteAccountClick: () -> Unit = {},
@@ -103,13 +126,11 @@ fun SettingsContent(
     ) {
         Text(
             text = stringResource(R.string.settings_title),
-            style = MaterialTheme.typography.headlineMedium
+            style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.semantics { heading() }
         )
 
-        Text(
-            text = stringResource(R.string.settings_account),
-            style = MaterialTheme.typography.titleMedium
-        )
+        SettingsSectionTitle(text = stringResource(R.string.settings_account))
 
         if (user == null) {
             Surface(
@@ -135,6 +156,33 @@ fun SettingsContent(
             OutlinedButton(onClick = onLogoutClick, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.settings_logout))
             }
+        }
+
+        SettingsSectionTitle(
+            text = stringResource(R.string.settings_preferences),
+            modifier = Modifier.padding(top = 8.dp)
+        )
+
+        SettingsRow(
+            title = stringResource(R.string.settings_appearance),
+            supportingText = stringResource(R.string.settings_appearance_summary),
+            leadingIcon = Icons.Default.Palette,
+            onClick = onOpenAppearanceClick
+        )
+
+        SettingsRow(
+            title = stringResource(R.string.settings_accessibility),
+            supportingText = stringResource(R.string.settings_accessibility_summary),
+            leadingIcon = Icons.Default.Accessibility,
+            onClick = onOpenAccessibilityClick
+        )
+
+        if (showResetNotice) {
+            SettingsNotice(text = stringResource(R.string.settings_reset_done))
+        }
+
+        OutlinedButton(onClick = onResetClick, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.settings_reset))
         }
     }
 }
