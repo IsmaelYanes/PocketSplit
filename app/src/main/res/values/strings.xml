@@ -143,6 +143,13 @@
     <string name="settings_reduce_motion">Reducir animaciones</string>
     <string name="settings_reduce_motion_description">Quita las transiciones entre pantallas.</string>
 
+    <!-- Ajustes: confirmaciones -->
+    <string name="settings_logout_confirm_title">Cerrar sesión</string>
+    <string name="settings_logout_confirm_message">¿Estás seguro de que quieres cerrar sesión?</string>
+    <string name="settings_reset_confirm_title">Restablecer preferencias</string>
+    <string name="settings_reset_confirm_message">¿Estás seguro? El tema, el contraste, el tamaño del texto y las animaciones volverán a sus valores por defecto.</string>
+    <string name="settings_reset_confirm_action">Restablecer</string>
+
     <!-- Sincronización -->
     <plurals name="sync_pending_changes">
         <item quantity="one">%d cambio pendiente de sincronizar</item>
