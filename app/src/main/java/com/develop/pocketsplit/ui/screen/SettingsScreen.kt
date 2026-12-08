@@ -1,7 +1,6 @@
 package com.develop.pocketsplit.ui.screen
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,18 +14,13 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -44,7 +38,6 @@ import com.develop.pocketsplit.ui.components.SettingsRow
 import com.develop.pocketsplit.ui.components.SettingsSectionTitle
 import com.develop.pocketsplit.ui.theme.PocketSplitTheme
 import com.develop.pocketsplit.ui.viewmodel.AuthViewModel
-import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -64,32 +57,18 @@ fun SettingsScreen(
     var showLogoutConfirm by rememberSaveable { mutableStateOf(false) }
     var showResetConfirm by rememberSaveable { mutableStateOf(false) }
 
-    // Popup temporal tras restablecer. Los Snackbar se anuncian solos con TalkBack.
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val resetDoneMessage = stringResource(R.string.settings_reset_done)
-
-    Box(modifier = modifier.fillMaxSize()) {
-        SettingsContent(
-            user = user,
-            modifier = Modifier.fillMaxSize(),
-            onOpenAccountClick = onOpenAccount,
-            onOpenAppearanceClick = onOpenAppearance,
-            onOpenAccessibilityClick = onOpenAccessibility,
-            onResetClick = { showResetConfirm = true },
-            onEditNameClick = { viewModel.clearMessages(); showEditName = true },
-            onLogoutClick = { showLogoutConfirm = true },
-            onDeleteAccountClick = { viewModel.clearMessages(); showDelete = true },
-            onSignInClick = onSignIn
-        )
-
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(16.dp)
-        )
-    }
+    SettingsContent(
+        user = user,
+        modifier = modifier,
+        onOpenAccountClick = onOpenAccount,
+        onOpenAppearanceClick = onOpenAppearance,
+        onOpenAccessibilityClick = onOpenAccessibility,
+        onResetClick = { showResetConfirm = true },
+        onEditNameClick = { viewModel.clearMessages(); showEditName = true },
+        onLogoutClick = { showLogoutConfirm = true },
+        onDeleteAccountClick = { viewModel.clearMessages(); showDelete = true },
+        onSignInClick = onSignIn
+    )
 
     if (showLogoutConfirm) {
         ConfirmActionDialog(
@@ -112,11 +91,8 @@ fun SettingsScreen(
             confirmText = stringResource(R.string.settings_reset_confirm_action),
             onConfirm = {
                 showResetConfirm = false
+                // Restablece y emite el evento que muestra el popup con "Deshacer" (ver MainActivity).
                 onResetPreferences()
-                scope.launch {
-                    snackbarHostState.currentSnackbarData?.dismiss()
-                    snackbarHostState.showSnackbar(resetDoneMessage)
-                }
             },
             onDismiss = { showResetConfirm = false }
         )

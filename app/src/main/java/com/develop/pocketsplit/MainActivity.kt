@@ -16,11 +16,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -42,7 +48,9 @@ import com.develop.pocketsplit.ui.screen.SettingsScreen
 import com.develop.pocketsplit.ui.screen.StatisticsScreen
 import com.develop.pocketsplit.ui.theme.PocketSplitTheme
 import com.develop.pocketsplit.ui.viewmodel.AuthViewModel
+import com.develop.pocketsplit.ui.viewmodel.SettingsEvent
 import com.develop.pocketsplit.ui.viewmodel.SettingsViewModel
+import kotlinx.coroutines.flow.collectLatest
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,8 +92,38 @@ class MainActivity : ComponentActivity() {
                     val currentRoute = nav.currentBackStackEntryAsState().value?.destination?.route
                     val reduceMotion = settings.reduceMotion
 
+                    // Avisos temporales a nivel de app: sobreviven al cambio de pantalla, así el
+                    // usuario puede deshacer aunque navegue mientras el aviso sigue visible.
+                    val snackbarHostState = remember { SnackbarHostState() }
+                    val resetDoneMessage = stringResource(R.string.settings_reset_done)
+                    val resetAlreadyMessage = stringResource(R.string.settings_reset_already_default)
+                    val undoLabel = stringResource(R.string.settings_reset_undo)
+
+                    // collectLatest: un evento nuevo sustituye al aviso anterior en lugar de encolarse.
+                    LaunchedEffect(settingsViewModel) {
+                        settingsViewModel.events.collectLatest { event ->
+                            when (event) {
+                                SettingsEvent.PreferencesReset -> {
+                                    val result = snackbarHostState.showSnackbar(
+                                        message = resetDoneMessage,
+                                        actionLabel = undoLabel,
+                                        withDismissAction = true,
+                                        duration = SnackbarDuration.Long
+                                    )
+                                    if (result == SnackbarResult.ActionPerformed) {
+                                        settingsViewModel.undoReset()
+                                    }
+                                }
+
+                                SettingsEvent.PreferencesAlreadyDefault ->
+                                    snackbarHostState.showSnackbar(message = resetAlreadyMessage)
+                            }
+                        }
+                    }
+
                     Scaffold(
                         modifier = Modifier.fillMaxSize(),
+                        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                         bottomBar = {
                             if (currentRoute != null && currentRoute != Routes.LOGIN) {
                                 BottomNavigationBar(
@@ -104,6 +142,7 @@ class MainActivity : ComponentActivity() {
                             navController = nav,
                             startDestination = startDestination,
                             modifier = Modifier.padding(innerPadding),
+                            // Sin animaciones si el usuario lo pidió (WCAG 2.3.3).
                             enterTransition = {
                                 if (reduceMotion) EnterTransition.None
                                 else fadeIn(animationSpec = tween(700))
