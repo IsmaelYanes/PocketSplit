@@ -37,8 +37,11 @@
     <string name="group_duplicate_participant">Los nombres deben ser distintos, ignorando mayúsculas y espacios exteriores.</string>
     <string name="group_create_error">No se pudo guardar el grupo. Inténtalo de nuevo.</string>
     <string name="group_shared_label">Grupo compartido</string>
+    <string name="group_tab_expenses">Gastos</string>
+    <string name="group_tab_balances">Balances</string>
     <string name="group_participants_heading">Participantes</string>
     <string name="group_participants_count">Participantes: %1$d</string>
+    <string name="group_participants_manage">Gestionar participantes</string>
     <string name="group_participants_empty">Este grupo todavía no tiene participantes.</string>
     <string name="group_participant_add_title">Añadir participante</string>
     <string name="group_participant_name_label">Nombre</string>
@@ -104,7 +107,9 @@
     <string name="group_expense_remove_action">Eliminar gasto %1$s</string>
     <string name="group_expense_payer_summary">Pagó: %1$s</string>
     <string name="group_balances_heading">Saldos</string>
-    <string name="group_balance_line">Balance neto de %1$s: %2$s</string>
+    <string name="group_balance_creditor">A favor</string>
+    <string name="group_balance_debtor">Debe</string>
+    <string name="group_balance_settled">Saldado</string>
     <string name="group_overview_invalid_data">No se pueden calcular los saldos porque hay datos de gastos incoherentes.</string>
     <string name="group_overview_overflow">El balance supera el límite que puede representarse con precisión.</string>
     <string name="group_overview_load_error">No se pudieron cargar los saldos y las liquidaciones. Inténtalo de nuevo.</string>

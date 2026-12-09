@@ -8,11 +8,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
@@ -30,6 +33,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -60,6 +65,11 @@ import com.develop.pocketsplit.ui.components.GroupSettlementDialog
 import com.develop.pocketsplit.ui.viewmodel.GroupFinanceViewModel
 import com.develop.pocketsplit.util.EuroCurrencyFormatter
 
+private enum class GroupFinanceTab {
+    EXPENSES,
+    BALANCES
+}
+
 @Composable
 fun GroupFinanceScreen(
     modifier: Modifier = Modifier,
@@ -68,6 +78,8 @@ fun GroupFinanceScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    var showParticipantManagement by rememberSaveable { mutableStateOf(false) }
+    var selectedTab by rememberSaveable { mutableStateOf(GroupFinanceTab.EXPENSES) }
     var participantToRemove by remember { mutableStateOf<GroupParticipant?>(null) }
     var expenseToDelete by remember { mutableStateOf<SharedExpense?>(null) }
     var settlementToVoid by remember { mutableStateOf<Settlement?>(null) }
@@ -108,6 +120,20 @@ fun GroupFinanceScreen(
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.headlineSmall
             )
+            IconButton(
+                onClick = {
+                    viewModel.resetParticipantOperation()
+                    showParticipantManagement = true
+                },
+                enabled = !state.isLoading &&
+                    state.finance?.isGroup == true &&
+                    !state.isSavingParticipant
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PersonAdd,
+                    contentDescription = stringResource(R.string.group_participants_manage)
+                )
+            }
             Box {
                 IconButton(
                     onClick = { groupMenuExpanded = true },
@@ -185,305 +211,360 @@ fun GroupFinanceScreen(
                     )
                 }
 
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(16.dp))
+                TabRow(selectedTabIndex = selectedTab.ordinal) {
+                    GroupFinanceTab.entries.forEach { tab ->
+                        Tab(
+                            selected = selectedTab == tab,
+                            onClick = { selectedTab = tab },
+                            text = {
+                                Text(
+                                    stringResource(
+                                        when (tab) {
+                                            GroupFinanceTab.EXPENSES -> R.string.group_tab_expenses
+                                            GroupFinanceTab.BALANCES -> R.string.group_tab_balances
+                                        }
+                                    )
+                                )
+                            }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
 
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    item(key = "participants-heading") {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column {
+                    when (selectedTab) {
+                        GroupFinanceTab.BALANCES -> {
+                            item(key = "balances-heading") {
                                 Text(
-                                    text = stringResource(R.string.group_participants_heading),
-                                    style = MaterialTheme.typography.titleLarge
-                                )
-                                Text(
-                                    text = stringResource(
-                                        R.string.group_participants_count,
-                                        state.participants.size
-                                    ),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = stringResource(R.string.group_balances_heading),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    modifier = Modifier.padding(top = 12.dp)
                                 )
                             }
-                            Button(
-                                onClick = {
-                                    viewModel.resetParticipantOperation()
-                                    showAddDialog = true
-                                },
-                                enabled = !state.isSavingParticipant
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.PersonAdd,
-                                    contentDescription = null
+                            if (state.overviewErrorMessage != null) {
+                                item(key = "overview-error") {
+                                    Text(
+                                        text = state.overviewErrorMessage.orEmpty(),
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            } else {
+                                val overview = state.overview
+                                if (overview == null) {
+                                    item(key = "balances-unavailable") {
+                                        Text(
+                                            text = stringResource(
+                                                R.string.group_overview_load_error
+                                            ),
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                } else {
+                                    items(
+                                        overview.participants,
+                                        key = { "balance:${it.id}" }
+                                    ) { participant ->
+                                        val balance = overview.balancesCents[participant.id]
+                                        if (balance == null) {
+                                            Text(
+                                                text = stringResource(
+                                                    R.string.group_overview_invalid_data
+                                                ),
+                                                color = MaterialTheme.colorScheme.error
+                                            )
+                                        } else {
+                                            BalanceRow(
+                                                participant = participant,
+                                                balanceCents = balance
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            item(key = "suggestions-heading") {
+                                Text(
+                                    text = stringResource(R.string.group_suggestions_heading),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    modifier = Modifier.padding(top = 12.dp)
                                 )
-                                Spacer(Modifier.size(8.dp))
-                                Text(stringResource(R.string.group_participant_add))
+                            }
+                            if (state.overviewErrorMessage == null) {
+                                val overview = state.overview
+                                if (overview == null) {
+                                    item(key = "suggestions-unavailable") {
+                                        Text(
+                                            text = stringResource(
+                                                R.string.group_overview_load_error
+                                            ),
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                } else if (overview.suggestions.isEmpty()) {
+                                    item(key = "suggestions-empty") {
+                                        Text(
+                                            text = stringResource(
+                                                R.string.group_suggestions_empty
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                } else {
+                                    items(
+                                        overview.suggestions,
+                                        key = {
+                                            "suggestion:${it.fromParticipantId}:" +
+                                                it.toParticipantId
+                                        }
+                                    ) { suggestion ->
+                                        SettlementSuggestionRow(
+                                            suggestion = suggestion,
+                                            participants = overview.participants,
+                                            enabled = !state.settlementEditor.isOpen &&
+                                                !state.settlementFeedback.isVoiding &&
+                                                state.participants.size >= 2,
+                                            onClick = {
+                                                viewModel.clearSettlementFeedback()
+                                                viewModel.startNewSettlement(suggestion)
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            item(key = "settlements-heading") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.group_settlements_heading
+                                        ),
+                                        style = MaterialTheme.typography.titleLarge
+                                    )
+                                    Button(
+                                        onClick = {
+                                            viewModel.clearSettlementFeedback()
+                                            viewModel.startNewSettlement()
+                                        },
+                                        enabled = !state.settlementEditor.isOpen &&
+                                            !state.settlementFeedback.isVoiding &&
+                                            state.participants.size >= 2
+                                    ) {
+                                        Text(stringResource(R.string.group_settlement_add))
+                                    }
+                                }
+                            }
+                            val settlementFeedback =
+                                state.settlementFeedback.errorMessage
+                                    ?: state.settlementFeedback.message
+                            if (settlementFeedback != null) {
+                                item(key = "settlement-feedback") {
+                                    Text(
+                                        text = settlementFeedback,
+                                        color = if (
+                                            state.settlementFeedback.errorMessage != null
+                                        ) {
+                                            MaterialTheme.colorScheme.error
+                                        } else {
+                                            MaterialTheme.colorScheme.primary
+                                        }
+                                    )
+                                }
+                            }
+                            if (state.overviewErrorMessage == null) {
+                                val overview = state.overview
+                                if (overview == null) {
+                                    item(key = "settlements-unavailable") {
+                                        Text(
+                                            text = stringResource(
+                                                R.string.group_overview_load_error
+                                            ),
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                } else if (overview.settlements.isEmpty()) {
+                                    item(key = "settlements-empty") {
+                                        Text(
+                                            text = stringResource(
+                                                R.string.group_settlements_empty
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                } else {
+                                    items(
+                                        overview.settlements.sortedByDescending { it.createdAt },
+                                        key = { "settlement:${it.id}" }
+                                    ) { settlement ->
+                                        SettlementHistoryRow(
+                                            settlement = settlement,
+                                            participants = overview.participants,
+                                            enabled = !state.settlementFeedback.isVoiding,
+                                            onVoid = { settlementToVoid = settlement }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        GroupFinanceTab.EXPENSES -> {
+                            item(key = "expenses-heading") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.group_expenses_heading),
+                                        style = MaterialTheme.typography.titleLarge
+                                    )
+                                    Button(
+                                        onClick = {
+                                            viewModel.startNewExpense()
+                                            viewModel.clearExpenseFeedback()
+                                        },
+                                        enabled = !state.expenseFeedback.isDeleting
+                                    ) {
+                                        Text(stringResource(R.string.group_expense_add))
+                                    }
+                                }
+                            }
+
+                            val expenseFeedback =
+                                state.expenseFeedback.errorMessage
+                                    ?: state.expenseFeedback.message
+                            if (expenseFeedback != null) {
+                                item(key = "expense-feedback") {
+                                    Text(
+                                        text = expenseFeedback,
+                                        color = if (
+                                            state.expenseFeedback.errorMessage != null
+                                        ) {
+                                            MaterialTheme.colorScheme.error
+                                        } else {
+                                            MaterialTheme.colorScheme.primary
+                                        }
+                                    )
+                                }
+                            }
+
+                            if (state.expenses.isEmpty()) {
+                                item(key = "expenses-empty") {
+                                    Text(
+                                        text = stringResource(R.string.group_expenses_empty),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            items(
+                                state.expenses.sortedByDescending { it.createdAt },
+                                key = { "expense:${it.id}" }
+                            ) { expense ->
+                                ExpenseRow(
+                                    expense = expense,
+                                    payerName = state.participants
+                                        .firstOrNull { it.id == expense.payerId }
+                                        ?.name.orEmpty(),
+                                    enabled = !state.expenseFeedback.isDeleting,
+                                    onEdit = {
+                                        viewModel.loadExpenseForEditing(expense.id)
+                                    },
+                                    onDelete = { expenseToDelete = expense }
+                                )
                             }
                         }
                     }
+                }
+            }
+        }
+    }
 
+    if (showParticipantManagement) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!state.isSavingParticipant) showParticipantManagement = false
+            },
+            title = {
+                Column {
+                    Text(stringResource(R.string.group_participants_heading))
+                    Text(
+                        text = stringResource(
+                            R.string.group_participants_count,
+                            state.participants.size
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     val participantFeedback =
                         state.participantErrorMessage ?: state.participantMessage
                     if (participantFeedback != null) {
-                        item(key = "participant-feedback") {
-                            Text(
-                                text = participantFeedback,
-                                color = if (state.participantErrorMessage != null) {
-                                    MaterialTheme.colorScheme.error
-                                } else {
-                                    MaterialTheme.colorScheme.primary
-                                }
-                            )
-                        }
+                        Text(
+                            text = participantFeedback,
+                            color = if (state.participantErrorMessage != null) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            }
+                        )
                     }
-
                     if (state.participants.isEmpty()) {
-                        item(key = "participants-empty") {
-                            Text(
-                                text = stringResource(R.string.group_participants_empty),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.group_participants_empty),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                    items(state.participants, key = { "participant:${it.id}" }) { participant ->
+                    state.participants.forEach { participant ->
                         ParticipantRow(
                             participant = participant,
                             enabled = !state.isSavingParticipant,
                             onRemove = { participantToRemove = participant }
                         )
                     }
-
-                    item(key = "balances-heading") {
-                        Text(
-                            text = stringResource(R.string.group_balances_heading),
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.padding(top = 12.dp)
-                        )
-                    }
-                    if (state.overviewErrorMessage != null) {
-                        item(key = "overview-error") {
-                            Text(
-                                text = state.overviewErrorMessage.orEmpty(),
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-                    } else {
-                        val overview = state.overview
-                        if (overview == null) {
-                            item(key = "balances-unavailable") {
-                                Text(
-                                    text = stringResource(R.string.group_overview_load_error),
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
-                        } else {
-                            items(
-                                overview.participants,
-                                key = { "balance:${it.id}" }
-                            ) { participant ->
-                                val balance = overview.balancesCents[participant.id]
-                                if (balance == null) {
-                                    Text(
-                                        text = stringResource(
-                                            R.string.group_overview_invalid_data
-                                        ),
-                                        color = MaterialTheme.colorScheme.error
-                                    )
-                                } else {
-                                    BalanceRow(
-                                        participant = participant,
-                                        balanceCents = balance
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    item(key = "suggestions-heading") {
-                        Text(
-                            text = stringResource(R.string.group_suggestions_heading),
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.padding(top = 12.dp)
-                        )
-                    }
-                    if (state.overviewErrorMessage == null) {
-                        val overview = state.overview
-                        if (overview == null) {
-                            item(key = "suggestions-unavailable") {
-                                Text(
-                                    text = stringResource(R.string.group_overview_load_error),
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
-                        } else if (overview.suggestions.isEmpty()) {
-                            item(key = "suggestions-empty") {
-                                Text(
-                                    text = stringResource(R.string.group_suggestions_empty),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        } else {
-                            items(
-                                overview.suggestions,
-                                key = {
-                                    "suggestion:${it.fromParticipantId}:${it.toParticipantId}"
-                                }
-                            ) { suggestion ->
-                                SettlementSuggestionRow(
-                                    suggestion = suggestion,
-                                    participants = overview.participants,
-                                    enabled = !state.settlementEditor.isOpen &&
-                                        !state.settlementFeedback.isVoiding &&
-                                        state.participants.size >= 2,
-                                    onClick = {
-                                        viewModel.clearSettlementFeedback()
-                                        viewModel.startNewSettlement(suggestion)
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    item(key = "settlements-heading") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = stringResource(R.string.group_settlements_heading),
-                                style = MaterialTheme.typography.titleLarge
-                            )
-                            Button(
-                                onClick = {
-                                    viewModel.clearSettlementFeedback()
-                                    viewModel.startNewSettlement()
-                                },
-                                enabled = !state.settlementEditor.isOpen &&
-                                    !state.settlementFeedback.isVoiding &&
-                                    state.participants.size >= 2
-                            ) {
-                                Text(stringResource(R.string.group_settlement_add))
-                            }
-                        }
-                    }
-                    val settlementFeedback =
-                        state.settlementFeedback.errorMessage ?: state.settlementFeedback.message
-                    if (settlementFeedback != null) {
-                        item(key = "settlement-feedback") {
-                            Text(
-                                text = settlementFeedback,
-                                color = if (state.settlementFeedback.errorMessage != null) {
-                                    MaterialTheme.colorScheme.error
-                                } else {
-                                    MaterialTheme.colorScheme.primary
-                                }
-                            )
-                        }
-                    }
-                    if (state.overviewErrorMessage == null) {
-                        val overview = state.overview
-                        if (overview == null) {
-                            item(key = "settlements-unavailable") {
-                                Text(
-                                    text = stringResource(R.string.group_overview_load_error),
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
-                        } else if (overview.settlements.isEmpty()) {
-                            item(key = "settlements-empty") {
-                                Text(
-                                    text = stringResource(R.string.group_settlements_empty),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        } else {
-                            items(
-                                overview.settlements.sortedByDescending { it.createdAt },
-                                key = { "settlement:${it.id}" }
-                            ) { settlement ->
-                                SettlementHistoryRow(
-                                    settlement = settlement,
-                                    participants = overview.participants,
-                                    enabled = !state.settlementFeedback.isVoiding,
-                                    onVoid = { settlementToVoid = settlement }
-                                )
-                            }
-                        }
-                    }
-
-                    item(key = "expenses-heading") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = stringResource(R.string.group_expenses_heading),
-                                style = MaterialTheme.typography.titleLarge
-                            )
-                            Button(
-                                onClick = {
-                                    viewModel.startNewExpense()
-                                    viewModel.clearExpenseFeedback()
-                                },
-                                enabled = !state.expenseFeedback.isDeleting
-                            ) {
-                                Text(stringResource(R.string.group_expense_add))
-                            }
-                        }
-                    }
-
-                    val expenseFeedback =
-                        state.expenseFeedback.errorMessage ?: state.expenseFeedback.message
-                    if (expenseFeedback != null) {
-                        item(key = "expense-feedback") {
-                            Text(
-                                text = expenseFeedback,
-                                color = if (state.expenseFeedback.errorMessage != null) {
-                                    MaterialTheme.colorScheme.error
-                                } else {
-                                    MaterialTheme.colorScheme.primary
-                                }
-                            )
-                        }
-                    }
-
-                    if (state.expenses.isEmpty()) {
-                        item(key = "expenses-empty") {
-                            Text(
-                                text = stringResource(R.string.group_expenses_empty),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    items(
-                        state.expenses.sortedByDescending { it.createdAt },
-                        key = { "expense:${it.id}" }
-                    ) { expense ->
-                        ExpenseRow(
-                            expense = expense,
-                            payerName = state.participants
-                                .firstOrNull { it.id == expense.payerId }
-                                ?.name.orEmpty(),
-                            enabled = !state.expenseFeedback.isDeleting,
-                            onEdit = { viewModel.loadExpenseForEditing(expense.id) },
-                            onDelete = { expenseToDelete = expense }
-                        )
-                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showParticipantManagement = false
+                        viewModel.resetParticipantOperation()
+                        showAddDialog = true
+                    },
+                    enabled = !state.isSavingParticipant
+                ) {
+                    Text(stringResource(R.string.group_participant_add))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showParticipantManagement = false },
+                    enabled = !state.isSavingParticipant
+                ) {
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
-        }
+        )
     }
 
     if (showAddDialog) {
@@ -638,16 +719,38 @@ private fun BalanceRow(
     participant: GroupParticipant,
     balanceCents: Long
 ) {
+    val statusText = stringResource(
+        when {
+            balanceCents > 0 -> R.string.group_balance_creditor
+            balanceCents < 0 -> R.string.group_balance_debtor
+            else -> R.string.group_balance_settled
+        }
+    )
+    val formattedBalance = EuroCurrencyFormatter.formatCents(balanceCents)
+
     Card(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(
-                R.string.group_balance_line,
-                participant.name,
-                EuroCurrencyFormatter.formatCents(balanceCents)
-            ),
-            modifier = Modifier.padding(16.dp),
-            style = MaterialTheme.typography.bodyLarge
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = participant.name,
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                text = if (balanceCents > 0) "+$formattedBalance" else formattedBalance,
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
     }
 }
 

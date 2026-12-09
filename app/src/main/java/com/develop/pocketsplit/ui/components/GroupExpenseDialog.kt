@@ -4,21 +4,27 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,8 +36,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.develop.pocketsplit.R
 import com.develop.pocketsplit.domain.GroupExpenseFormData
 import com.develop.pocketsplit.domain.SplitMethod
@@ -100,310 +107,353 @@ fun GroupExpenseDialog(
         it.isActive || it.id in originalShareIds || it.id == expense?.payerId
     }
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = { if (!isLoading && !isSaving) onDismiss() },
-        title = {
-            Text(
-                stringResource(
-                    if (expense == null && !loadFailed) {
-                        R.string.group_expense_create_title
-                    } else {
-                        R.string.group_expense_edit_title
-                    }
-                )
-            )
-        },
-        text = {
-            if (isLoading) {
-                Box(
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .imePadding()
+            ) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(160.dp),
-                    contentAlignment = Alignment.Center
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CircularProgressIndicator()
+                    IconButton(
+                        onClick = onDismiss,
+                        enabled = !isLoading && !isSaving
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_cancel)
+                        )
+                    }
+                    Text(
+                        text = stringResource(
+                            if (expense == null && !loadFailed) {
+                                R.string.group_expense_create_title
+                            } else {
+                                R.string.group_expense_edit_title
+                            }
+                        ),
+                        style = MaterialTheme.typography.titleLarge
+                    )
                 }
-            } else if (loadFailed) {
-                Text(
-                    text = submissionError.orEmpty(),
-                    color = MaterialTheme.colorScheme.error
-                )
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 520.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    OutlinedTextField(
-                        value = description,
-                        onValueChange = {
-                            description = it
-                            onInputChanged()
-                        },
-                        label = { Text(stringResource(R.string.group_expense_description_label)) },
-                        singleLine = true,
-                        enabled = !isSaving,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = amountText,
-                        onValueChange = {
-                            amountText = it
-                            onInputChanged()
-                        },
-                        label = { Text(stringResource(R.string.group_expense_amount_label)) },
-                        singleLine = true,
-                        enabled = !isSaving,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = date,
-                        onValueChange = {
-                            date = it
-                            onInputChanged()
-                        },
-                        label = { Text(stringResource(R.string.group_expense_date_label)) },
-                        singleLine = true,
-                        enabled = !isSaving,
-                        modifier = Modifier.fillMaxWidth()
-                    )
 
-                    Text(
-                        text = stringResource(R.string.group_expense_payer_label),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                    Box {
-                        OutlinedButton(
-                            onClick = { payerMenuExpanded = true },
-                            enabled = !isSaving && payerOptions.isNotEmpty(),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                payerOptions.firstOrNull { it.id == payerId }?.name
-                                    ?: stringResource(R.string.group_expense_payer_required)
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = payerMenuExpanded,
-                            onDismissRequest = { payerMenuExpanded = false }
-                        ) {
-                            payerOptions.forEach { participant ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            if (participant.isActive) participant.name
-                                            else stringResource(
-                                                R.string.group_participant_inactive_name,
-                                                participant.name
-                                            )
-                                        )
-                                    },
-                                    onClick = {
-                                        payerId = participant.id
-                                        payerMenuExpanded = false
-                                        onInputChanged()
-                                    }
-                                )
-                            }
-                        }
+                if (isLoading) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
                     }
-
-                    Text(
-                        text = stringResource(R.string.group_expense_method_label),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                    Box {
-                        OutlinedButton(
-                            onClick = { methodMenuExpanded = true },
-                            enabled = !isSaving,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(stringResource(splitMethodLabel(splitMethod)))
-                        }
-                        DropdownMenu(
-                            expanded = methodMenuExpanded,
-                            onDismissRequest = { methodMenuExpanded = false }
-                        ) {
-                            SplitMethod.entries.forEach { method ->
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(splitMethodLabel(method))) },
-                                    onClick = {
-                                        if (method != splitMethod) {
-                                            splitMethod = method
-                                            splitValues = emptyMap()
-                                            onInputChanged()
-                                        }
-                                        methodMenuExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    if (ambiguousPayerId != null) {
-                        val ambiguousPayerName =
-                            participants.firstOrNull { it.id == ambiguousPayerId }?.name
-                                ?: ambiguousPayerId
+                } else if (loadFailed) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
-                            text = stringResource(
-                                R.string.group_expense_legacy_beneficiary_confirmation
-                            ),
+                            text = submissionError.orEmpty(),
                             color = MaterialTheme.colorScheme.error
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(
-                                selected = legacyPayerIncluded == true,
-                                onClick = {
-                                    legacyPayerIncluded = true
-                                    beneficiaryIds = (beneficiaryIds + ambiguousPayerId).distinct()
-                                    onInputChanged()
-                                },
-                                enabled = !isSaving
-                            )
-                            Text(
-                                text = stringResource(
-                                    R.string.group_expense_legacy_include_payer,
-                                    ambiguousPayerName
-                                )
-                            )
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(
-                                selected = legacyPayerIncluded == false,
-                                onClick = {
-                                    legacyPayerIncluded = false
-                                    beneficiaryIds = beneficiaryIds - ambiguousPayerId
-                                    onInputChanged()
-                                },
-                                enabled = !isSaving
-                            )
-                            Text(
-                                text = stringResource(
-                                    R.string.group_expense_legacy_exclude_payer,
-                                    ambiguousPayerName
-                                )
-                            )
-                        }
                     }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = description,
+                            onValueChange = {
+                                description = it
+                                onInputChanged()
+                            },
+                            label = { Text(stringResource(R.string.group_expense_description_label)) },
+                            singleLine = true,
+                            enabled = !isSaving,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = amountText,
+                            onValueChange = {
+                                amountText = it
+                                onInputChanged()
+                            },
+                            label = { Text(stringResource(R.string.group_expense_amount_label)) },
+                            singleLine = true,
+                            enabled = !isSaving,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = date,
+                            onValueChange = {
+                                date = it
+                                onInputChanged()
+                            },
+                            label = { Text(stringResource(R.string.group_expense_date_label)) },
+                            singleLine = true,
+                            enabled = !isSaving,
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
-                    Text(
-                        text = stringResource(R.string.group_expense_beneficiaries_heading),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                    Text(
-                        text = stringResource(R.string.group_expense_split_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    beneficiaryOptions.forEach { participant ->
-                        val isSelected = participant.id in beneficiaryIds
-                        Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = stringResource(R.string.group_expense_payer_label),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        Box {
+                            OutlinedButton(
+                                onClick = { payerMenuExpanded = true },
+                                enabled = !isSaving && payerOptions.isNotEmpty(),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    payerOptions.firstOrNull { it.id == payerId }?.name
+                                        ?: stringResource(R.string.group_expense_payer_required)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = payerMenuExpanded,
+                                onDismissRequest = { payerMenuExpanded = false }
+                            ) {
+                                payerOptions.forEach { participant ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                if (participant.isActive) participant.name
+                                                else stringResource(
+                                                    R.string.group_participant_inactive_name,
+                                                    participant.name
+                                                )
+                                            )
+                                        },
+                                        onClick = {
+                                            payerId = participant.id
+                                            payerMenuExpanded = false
+                                            onInputChanged()
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = stringResource(R.string.group_expense_method_label),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        Box {
+                            OutlinedButton(
+                                onClick = { methodMenuExpanded = true },
+                                enabled = !isSaving,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(stringResource(splitMethodLabel(splitMethod)))
+                            }
+                            DropdownMenu(
+                                expanded = methodMenuExpanded,
+                                onDismissRequest = { methodMenuExpanded = false }
+                            ) {
+                                SplitMethod.entries.forEach { method ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(splitMethodLabel(method))) },
+                                        onClick = {
+                                            if (method != splitMethod) {
+                                                splitMethod = method
+                                                splitValues = emptyMap()
+                                                onInputChanged()
+                                            }
+                                            methodMenuExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        if (ambiguousPayerId != null) {
+                            val ambiguousPayerName =
+                                participants.firstOrNull { it.id == ambiguousPayerId }?.name
+                                    ?: ambiguousPayerId
+                            Text(
+                                text = stringResource(
+                                    R.string.group_expense_legacy_beneficiary_confirmation
+                                ),
+                                color = MaterialTheme.colorScheme.error
+                            )
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(
-                                    checked = isSelected,
-                                    onCheckedChange = { checked ->
-                                        beneficiaryIds = if (checked) {
-                                            (beneficiaryIds + participant.id).distinct()
-                                        } else {
-                                            beneficiaryIds - participant.id
-                                        }
-                                        if (participant.id == ambiguousPayerId) {
-                                            legacyPayerIncluded = checked
-                                        }
+                                RadioButton(
+                                    selected = legacyPayerIncluded == true,
+                                    onClick = {
+                                        legacyPayerIncluded = true
+                                        beneficiaryIds = (beneficiaryIds + ambiguousPayerId).distinct()
                                         onInputChanged()
                                     },
                                     enabled = !isSaving
                                 )
                                 Text(
-                                    text = if (participant.isActive) participant.name
-                                    else stringResource(
-                                        R.string.group_participant_inactive_name,
-                                        participant.name
+                                    text = stringResource(
+                                        R.string.group_expense_legacy_include_payer,
+                                        ambiguousPayerName
                                     )
                                 )
                             }
-                            if (isSelected && splitMethod != SplitMethod.EQUAL) {
-                                OutlinedTextField(
-                                    value = splitValues[participant.id].orEmpty(),
-                                    onValueChange = { value ->
-                                        splitValues = splitValues + (participant.id to value)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(
+                                    selected = legacyPayerIncluded == false,
+                                    onClick = {
+                                        legacyPayerIncluded = false
+                                        beneficiaryIds = beneficiaryIds - ambiguousPayerId
                                         onInputChanged()
                                     },
-                                    label = {
-                                        Text(
-                                            stringResource(
-                                                splitValueLabel(splitMethod),
-                                                participant.name
-                                            )
-                                        )
-                                    },
-                                    singleLine = true,
-                                    enabled = !isSaving,
-                                    keyboardOptions = KeyboardOptions(
-                                        keyboardType = if (splitMethod == SplitMethod.QUOTAS) {
-                                            KeyboardType.Number
-                                        } else {
-                                            KeyboardType.Decimal
-                                        }
-                                    ),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 48.dp)
+                                    enabled = !isSaving
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.group_expense_legacy_exclude_payer,
+                                        ambiguousPayerName
+                                    )
                                 )
                             }
                         }
-                    }
 
-                    if (submissionError != null) {
                         Text(
-                            text = submissionError,
-                            color = MaterialTheme.colorScheme.error
+                            text = stringResource(R.string.group_expense_beneficiaries_heading),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        Text(
+                            text = stringResource(R.string.group_expense_split_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        beneficiaryOptions.forEach { participant ->
+                            val isSelected = participant.id in beneficiaryIds
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(
+                                        checked = isSelected,
+                                        onCheckedChange = { checked ->
+                                            beneficiaryIds = if (checked) {
+                                                (beneficiaryIds + participant.id).distinct()
+                                            } else {
+                                                beneficiaryIds - participant.id
+                                            }
+                                            if (participant.id == ambiguousPayerId) {
+                                                legacyPayerIncluded = checked
+                                            }
+                                            onInputChanged()
+                                        },
+                                        enabled = !isSaving
+                                    )
+                                    Text(
+                                        text = if (participant.isActive) participant.name
+                                        else stringResource(
+                                            R.string.group_participant_inactive_name,
+                                            participant.name
+                                        )
+                                    )
+                                }
+                                if (isSelected && splitMethod != SplitMethod.EQUAL) {
+                                    OutlinedTextField(
+                                        value = splitValues[participant.id].orEmpty(),
+                                        onValueChange = { value ->
+                                            splitValues = splitValues + (participant.id to value)
+                                            onInputChanged()
+                                        },
+                                        label = {
+                                            Text(
+                                                stringResource(
+                                                    splitValueLabel(splitMethod),
+                                                    participant.name
+                                                )
+                                            )
+                                        },
+                                        singleLine = true,
+                                        enabled = !isSaving,
+                                        keyboardOptions = KeyboardOptions(
+                                            keyboardType = if (splitMethod == SplitMethod.QUOTAS) {
+                                                KeyboardType.Number
+                                            } else {
+                                                KeyboardType.Decimal
+                                            }
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 48.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        if (submissionError != null) {
+                            Text(
+                                text = submissionError,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 48.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = onDismiss,
+                        enabled = !isLoading && !isSaving
+                    ) {
+                        Text(stringResource(R.string.common_cancel))
+                    }
+                    Button(
+                        onClick = {
+                            onSubmit(
+                                GroupExpenseFormData(
+                                    groupId = groupId,
+                                    amountText = amountText,
+                                    description = description,
+                                    date = date,
+                                    payerId = payerId,
+                                    splitMethod = splitMethod,
+                                    beneficiaryIds = beneficiaryIds,
+                                    splitValues = splitValues,
+                                    legacyAmbiguousPayerId = ambiguousPayerId,
+                                    legacyPayerBeneficiaryIncluded = legacyPayerIncluded
+                                )
+                            )
+                        },
+                        enabled = !isLoading && !loadFailed && !isSaving
+                    ) {
+                        Text(
+                            stringResource(
+                                if (isSaving) R.string.common_saving
+                                else if (expense == null && !loadFailed) {
+                                    R.string.group_expense_create_save
+                                } else {
+                                    R.string.group_expense_edit_save
+                                }
+                            )
                         )
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onSubmit(
-                        GroupExpenseFormData(
-                            groupId = groupId,
-                            amountText = amountText,
-                            description = description,
-                            date = date,
-                            payerId = payerId,
-                            splitMethod = splitMethod,
-                            beneficiaryIds = beneficiaryIds,
-                            splitValues = splitValues,
-                            legacyAmbiguousPayerId = ambiguousPayerId,
-                            legacyPayerBeneficiaryIncluded = legacyPayerIncluded
-                        )
-                    )
-                },
-                enabled = !isLoading && !loadFailed && !isSaving
-            ) {
-                Text(
-                    stringResource(
-                        if (isSaving) R.string.common_saving
-                        else if (expense == null && !loadFailed) R.string.group_expense_create_save
-                        else R.string.group_expense_edit_save
-                    )
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                enabled = !isLoading && !isSaving
-            ) {
-                Text(stringResource(R.string.common_cancel))
-            }
         }
-    )
+    }
 }
 
 @Composable
