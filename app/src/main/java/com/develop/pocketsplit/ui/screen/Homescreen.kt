@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -25,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.develop.pocketsplit.R
 import com.develop.pocketsplit.model.Finance
+import com.develop.pocketsplit.ui.components.AddGroupDialog
 import com.develop.pocketsplit.ui.components.AddFinanceDialog
 import com.develop.pocketsplit.ui.components.RoundedListItem
 import com.develop.pocketsplit.ui.theme.PocketSplitTheme
@@ -55,12 +58,21 @@ fun HomeScreen(
     onNavigateToFinance: (String) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    var showAddOptions by rememberSaveable { mutableStateOf(false) }
+    var showPersonalDialog by rememberSaveable { mutableStateOf(false) }
+    var showGroupDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.financeCreationSucceeded) {
         if (state.financeCreationSucceeded) {
-            showAddDialog = false
+            showPersonalDialog = false
             viewModel.resetFinanceCreationState()
+        }
+    }
+
+    LaunchedEffect(state.groupCreationSucceeded) {
+        if (state.groupCreationSucceeded) {
+            showGroupDialog = false
+            viewModel.resetGroupCreationState()
         }
     }
 
@@ -70,15 +82,30 @@ fun HomeScreen(
         onFinanceClick = { onNavigateToFinance(it.id) },
         onAddClick = {
             viewModel.resetFinanceCreationState()
-            showAddDialog = true
+            viewModel.resetGroupCreationState()
+            showAddOptions = true
         },
         onRefresh = viewModel::refresh
     )
 
-    if (showAddDialog) {
+    if (showAddOptions) {
+        AddFinanceChoiceDialog(
+            onDismiss = { showAddOptions = false },
+            onCreatePersonal = {
+                showAddOptions = false
+                showPersonalDialog = true
+            },
+            onCreateGroup = {
+                showAddOptions = false
+                showGroupDialog = true
+            }
+        )
+    }
+
+    if (showPersonalDialog) {
         AddFinanceDialog(
             onDismiss = {
-                showAddDialog = false
+                showPersonalDialog = false
                 viewModel.resetFinanceCreationState()
             },
             isSaving = state.isCreatingFinance,
@@ -87,6 +114,47 @@ fun HomeScreen(
             onConfirm = viewModel::createPersonalFinance
         )
     }
+
+    if (showGroupDialog) {
+        AddGroupDialog(
+            onDismiss = {
+                showGroupDialog = false
+                viewModel.resetGroupCreationState()
+            },
+            isSaving = state.isCreatingGroup,
+            submissionError = state.groupCreationError,
+            onInputChanged = viewModel::clearGroupCreationError,
+            onConfirm = viewModel::createGroup
+        )
+    }
+}
+
+@Composable
+private fun AddFinanceChoiceDialog(
+    onDismiss: () -> Unit,
+    onCreatePersonal: () -> Unit,
+    onCreateGroup: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.home_add_choice_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.home_add_choice_message))
+                TextButton(onClick = onCreatePersonal) {
+                    Text(stringResource(R.string.home_add_personal))
+                }
+                TextButton(onClick = onCreateGroup) {
+                    Text(stringResource(R.string.home_add_group))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_cancel))
+            }
+        }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

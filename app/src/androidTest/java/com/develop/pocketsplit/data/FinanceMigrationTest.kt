@@ -38,7 +38,8 @@ class FinanceMigrationTest {
             databaseName
         ).addMigrations(
             PocketSplitDatabase.MIGRATION_1_2,
-            PocketSplitDatabase.MIGRATION_2_3
+            PocketSplitDatabase.MIGRATION_2_3,
+            PocketSplitDatabase.MIGRATION_3_4
         ).build()
 
         try {
@@ -65,6 +66,16 @@ class FinanceMigrationTest {
                         "AND name = 'finance_transactions'"
             ).use { it.moveToFirst() }
             assertTrue(transactionTableExists)
+
+            val groupTablesExist = migrated.query(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' " +
+                    "AND name IN ('group_participants', 'shared_expenses', " +
+                    "'expense_shares', 'settlements')"
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                cursor.getInt(0) == 4
+            }
+            assertTrue(groupTablesExist)
 
             val transactionIndexExists = migrated.query(
                 "PRAGMA index_list(finance_transactions)"
@@ -146,6 +157,82 @@ class FinanceMigrationTest {
                 assertTrue(cursor.moveToFirst())
                 assertEquals(0, cursor.getInt(0))
             }
+        } finally {
+            database.close()
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test
+    fun migrationFromSynchronizedVersionThreeCreatesGroupSchema() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val databaseName = "sync-v3-migration-${UUID.randomUUID()}.db"
+        context.deleteDatabase(databaseName)
+
+        val fixture = context.openOrCreateDatabase(databaseName, Context.MODE_PRIVATE, null)
+        fixture.execSQL(
+            "CREATE TABLE finances (" +
+                "id TEXT NOT NULL, name TEXT NOT NULL, isGroup INTEGER NOT NULL, " +
+                "createdAt INTEGER NOT NULL, openingBalanceCents INTEGER NOT NULL DEFAULT 0, " +
+                "ownerId TEXT NOT NULL DEFAULT '', updatedAt INTEGER NOT NULL DEFAULT 0, " +
+                "syncState TEXT NOT NULL DEFAULT 'PENDING', deleted INTEGER NOT NULL DEFAULT 0, " +
+                "PRIMARY KEY(id))"
+        )
+        fixture.execSQL(
+            "INSERT INTO finances " +
+                "(id, name, isGroup, createdAt, openingBalanceCents, ownerId, updatedAt) " +
+                "VALUES ('sync-finance', 'Cuenta sincronizada', 0, 1000, 500, 'owner-1', 2000)"
+        )
+        fixture.execSQL(
+            "CREATE TABLE finance_transactions (" +
+                "id TEXT NOT NULL, financeId TEXT NOT NULL, amountCents INTEGER NOT NULL, " +
+                "type TEXT NOT NULL, description TEXT NOT NULL, date TEXT NOT NULL, " +
+                "createdAt INTEGER NOT NULL, ownerId TEXT NOT NULL DEFAULT '', " +
+                "syncState TEXT NOT NULL DEFAULT 'PENDING', PRIMARY KEY(id), " +
+                "FOREIGN KEY(financeId) REFERENCES finances(id) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        fixture.execSQL(
+            "CREATE INDEX index_finance_transactions_financeId " +
+                "ON finance_transactions(financeId)"
+        )
+        fixture.version = 3
+        fixture.close()
+
+        val database = Room.databaseBuilder(
+            context,
+            PocketSplitDatabase::class.java,
+            databaseName
+        ).addMigrations(PocketSplitDatabase.MIGRATION_3_4).build()
+
+        try {
+            val migrated = database.openHelper.writableDatabase
+            migrated.query(
+                "SELECT name, ownerId, updatedAt FROM finances WHERE id = 'sync-finance'"
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("Cuenta sincronizada", cursor.getString(0))
+                assertEquals("owner-1", cursor.getString(1))
+                assertEquals(2000L, cursor.getLong(2))
+            }
+
+            val groupTablesExist = migrated.query(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' " +
+                    "AND name IN ('group_participants', 'shared_expenses', " +
+                    "'expense_shares', 'settlements')"
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                cursor.getInt(0) == 4
+            }
+            assertTrue(groupTablesExist)
+
+            val shareColumns = migrated.query("PRAGMA table_info(expense_shares)").use { cursor ->
+                buildSet {
+                    val nameColumn = cursor.getColumnIndexOrThrow("name")
+                    while (cursor.moveToNext()) add(cursor.getString(nameColumn))
+                }
+            }
+            assertTrue(shareColumns.contains("isBeneficiary"))
         } finally {
             database.close()
             context.deleteDatabase(databaseName)

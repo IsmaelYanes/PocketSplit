@@ -6,7 +6,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.develop.pocketsplit.R
 import com.develop.pocketsplit.data.local.PocketSplitDatabase
+import com.develop.pocketsplit.data.repository.CreateGroupResult
 import com.develop.pocketsplit.data.repository.FinanceRepository
+import com.develop.pocketsplit.data.repository.GroupRepository
 import com.develop.pocketsplit.data.repository.SyncRepository
 import com.develop.pocketsplit.data.sync.FirebaseOwnerProvider
 import com.develop.pocketsplit.data.sync.SyncScheduler
@@ -32,9 +34,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         owner = owner,
         syncTrigger = SyncScheduler.trigger(application)
     )
+    private val groupRepository = GroupRepository(database)
     private val syncRepository = SyncRepository(database)
 
     private val financeCreationState = MutableStateFlow(FinanceCreationState())
+    private val groupCreationState = MutableStateFlow(GroupCreationState())
     private val refreshState = MutableStateFlow(RefreshState())
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -45,15 +49,19 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<HomeUiState> = combine(
         repository.observeFinances(),
         financeCreationState,
+        groupCreationState,
         refreshState,
         pendingChanges
-    ) { finances, creation, refresh, pending ->
+    ) { finances, financeCreation, groupCreation, refresh, pending ->
         HomeUiState(
             finances = finances,
             isLoading = false,
-            isCreatingFinance = creation.isCreating,
-            financeCreationError = creation.errorMessage,
-            financeCreationSucceeded = creation.succeeded,
+            isCreatingFinance = financeCreation.isCreating,
+            financeCreationError = financeCreation.errorMessage,
+            financeCreationSucceeded = financeCreation.succeeded,
+            isCreatingGroup = groupCreation.isCreating,
+            groupCreationError = groupCreation.errorMessage,
+            groupCreationSucceeded = groupCreation.succeeded,
             isRefreshing = refresh.isRefreshing,
             refreshFailed = refresh.failed,
             pendingChanges = pending
@@ -115,12 +123,70 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun createGroup(name: String, participantNames: List<String>) {
+        if (groupCreationState.value.isCreating) return
+        groupCreationState.value = GroupCreationState(isCreating = true)
+
+        viewModelScope.launch {
+            groupCreationState.value = when (
+                val result = groupRepository.createGroup(name, participantNames)
+            ) {
+                is CreateGroupResult.Created ->
+                    GroupCreationState(succeeded = true)
+
+                CreateGroupResult.InvalidName ->
+                    GroupCreationState(
+                        errorMessage = getApplication<Application>().getString(
+                            R.string.group_name_required
+                        )
+                    )
+
+                CreateGroupResult.DuplicateParticipant ->
+                    GroupCreationState(
+                        errorMessage = getApplication<Application>().getString(
+                            R.string.group_duplicate_participant
+                        )
+                    )
+
+                CreateGroupResult.TooFewParticipants ->
+                    GroupCreationState(
+                        errorMessage = getApplication<Application>().getString(
+                            R.string.group_participants_too_few
+                        )
+                    )
+
+                is CreateGroupResult.StorageError ->
+                    GroupCreationState(
+                        errorMessage = getApplication<Application>().getString(
+                            R.string.group_create_error
+                        )
+                    )
+            }
+        }
+    }
+
+    fun clearGroupCreationError() {
+        groupCreationState.value = groupCreationState.value.copy(errorMessage = null)
+    }
+
+    fun resetGroupCreationState() {
+        if (!groupCreationState.value.isCreating) {
+            groupCreationState.value = GroupCreationState()
+        }
+    }
+
     private companion object {
         const val REFRESH_TIMEOUT_MS = 10_000L
     }
 }
 
 private data class FinanceCreationState(
+    val isCreating: Boolean = false,
+    val errorMessage: String? = null,
+    val succeeded: Boolean = false
+)
+
+private data class GroupCreationState(
     val isCreating: Boolean = false,
     val errorMessage: String? = null,
     val succeeded: Boolean = false
