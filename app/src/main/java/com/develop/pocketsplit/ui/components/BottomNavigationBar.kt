@@ -36,7 +36,10 @@ fun BottomNavigationBar(currentRoute: String, onNavigate: (String) -> Unit) {
     NavigationBar {
         destinations.forEach { destination ->
             val selected = currentRoute == destination.route ||
-                (currentRoute == Routes.FINANCE && destination.route == Routes.HOME)
+                    (currentRoute == Routes.FINANCE && destination.route == Routes.HOME) ||
+                    // Cuenta, Apariencia y Accesibilidad cuelgan de "settings/".
+                    (destination.route == Routes.SETTINGS &&
+                            currentRoute.startsWith("${Routes.SETTINGS}/"))
             NavigationBarItem(
                 selected = selected,
                 onClick = { onNavigate(destination.route) },

@@ -20,12 +20,14 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -81,7 +84,8 @@ fun HomeScreen(
             viewModel.resetFinanceCreationState()
             viewModel.resetGroupCreationState()
             showAddOptions = true
-        }
+        },
+        onRefresh = viewModel::refresh
     )
 
     if (showAddOptions) {
@@ -153,12 +157,14 @@ private fun AddFinanceChoiceDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeContent(
     state: HomeUiState,
     onFinanceClick: (Finance) -> Unit,
     onAddClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRefresh: () -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -195,6 +201,26 @@ fun HomeContent(
             text = stringResource(R.string.home_subtitle),
             style = MaterialTheme.typography.titleMedium
         )
+
+        if (state.pendingChanges > 0) {
+            Text(
+                text = pluralStringResource(
+                    R.plurals.sync_pending_changes,
+                    state.pendingChanges,
+                    state.pendingChanges
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (state.refreshFailed) {
+                Text(
+                    text = stringResource(R.string.sync_refresh_failed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+
         Spacer(Modifier.height(12.dp))
 
         if (state.isLoading) {
@@ -207,36 +233,42 @@ fun HomeContent(
                 CircularProgressIndicator()
             }
         } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            PullToRefreshBox(
+                isRefreshing = state.isRefreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier.fillMaxSize()
             ) {
-                if (state.finances.isEmpty()) {
-                    item { Text(stringResource(R.string.home_empty)) }
-                }
-                items(state.finances, key = { it.id }) { finance ->
-                    RoundedListItem(
-                        text = finance.name,
-                        icon = if (finance.isGroup) Icons.Default.Group else Icons.Default.Person,
-                        onClick = { onFinanceClick(finance) }
-                    )
-                }
-                // Botón "+" debajo de la lista, como en el mockup
-                item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        FilledTonalIconButton(
-                            onClick = onAddClick,
-                            modifier = Modifier.size(56.dp)
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (state.finances.isEmpty()) {
+                        item { Text(stringResource(R.string.home_empty)) }
+                    }
+                    items(state.finances, key = { it.id }) { finance ->
+                        RoundedListItem(
+                            text = finance.name,
+                            icon = if (finance.isGroup) Icons.Default.Group else Icons.Default.Person,
+                            onClick = { onFinanceClick(finance) }
+                        )
+                    }
+                    // Botón "+" debajo de la lista, como en el mockup
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = stringResource(R.string.home_add)
-                            )
+                            FilledTonalIconButton(
+                                onClick = onAddClick,
+                                modifier = Modifier.size(56.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = stringResource(R.string.home_add)
+                                )
+                            }
                         }
                     }
                 }

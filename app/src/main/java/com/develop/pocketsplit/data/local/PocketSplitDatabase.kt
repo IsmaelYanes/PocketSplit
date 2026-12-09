@@ -63,6 +63,11 @@ abstract class PocketSplitDatabase : RoomDatabase() {
 
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(database: SupportSQLiteDatabase) {
+                createGroupTables(database)
+                ensureSyncColumns(database)
+            }
+
+            private fun createGroupTables(database: SupportSQLiteDatabase) {
                 database.execSQL(
                     "CREATE TABLE IF NOT EXISTS group_participants (" +
                         "id TEXT NOT NULL, " +
@@ -80,8 +85,7 @@ abstract class PocketSplitDatabase : RoomDatabase() {
                         "ON group_participants(financeId)"
                 )
                 database.execSQL(
-                    "CREATE UNIQUE INDEX IF NOT EXISTS " +
-                        "index_group_participants_financeId_nameKey " +
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_group_participants_financeId_nameKey " +
                         "ON group_participants(financeId, nameKey)"
                 )
                 database.execSQL(
@@ -155,13 +159,52 @@ abstract class PocketSplitDatabase : RoomDatabase() {
                         "ON settlements(toParticipantId)"
                 )
             }
+
+            private fun ensureSyncColumns(database: SupportSQLiteDatabase) {
+                ensureColumn(database, "finances", "ownerId", "TEXT NOT NULL DEFAULT ''")
+                ensureColumn(database, "finances", "updatedAt", "INTEGER NOT NULL DEFAULT 0")
+                ensureColumn(database, "finances", "syncState", "TEXT NOT NULL DEFAULT 'PENDING'")
+                ensureColumn(database, "finances", "deleted", "INTEGER NOT NULL DEFAULT 0")
+                database.execSQL("UPDATE finances SET updatedAt = createdAt WHERE updatedAt = 0")
+                ensureColumn(database, "finance_transactions", "ownerId", "TEXT NOT NULL DEFAULT ''")
+                ensureColumn(
+                    database,
+                    "finance_transactions",
+                    "syncState",
+                    "TEXT NOT NULL DEFAULT 'PENDING'"
+                )
+            }
+
+            private fun ensureColumn(
+                database: SupportSQLiteDatabase,
+                table: String,
+                column: String,
+                definition: String
+            ) {
+                val exists = database.query("PRAGMA table_info($table)").use { cursor ->
+                    val nameColumn = cursor.getColumnIndexOrThrow("name")
+                    buildSet {
+                        while (cursor.moveToNext()) add(cursor.getString(nameColumn))
+                    }.contains(column)
+                }
+                if (!exists) database.execSQL("ALTER TABLE $table ADD COLUMN $column $definition")
+            }
         }
 
         val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(database: SupportSQLiteDatabase) {
-                database.execSQL(
-                    "ALTER TABLE expense_shares ADD COLUMN isBeneficiary INTEGER"
-                )
+                // Version 3 databases can come from either branch, so ensure both schemas exist.
+                MIGRATION_2_3.migrate(database)
+                val hasBeneficiaryColumn =
+                    database.query("PRAGMA table_info(expense_shares)").use { cursor ->
+                        val nameColumn = cursor.getColumnIndexOrThrow("name")
+                        buildSet {
+                            while (cursor.moveToNext()) add(cursor.getString(nameColumn))
+                        }.contains("isBeneficiary")
+                    }
+                if (!hasBeneficiaryColumn) {
+                    database.execSQL("ALTER TABLE expense_shares ADD COLUMN isBeneficiary INTEGER")
+                }
                 database.execSQL(
                     "UPDATE expense_shares SET isBeneficiary = (" +
                         "SELECT CASE " +

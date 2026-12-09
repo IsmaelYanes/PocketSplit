@@ -26,5 +26,7 @@ data class FinanceTransaction(
     val type: CategoryType,
     val description: String,
     val date: String = LocalDate.now().toString(),
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val ownerId: String = "",
+    val syncState: SyncState = SyncState.PENDING
 )

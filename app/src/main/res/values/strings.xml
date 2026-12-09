@@ -184,4 +184,103 @@
     <string name="finance_expense">Gasto</string>
     <string name="finance_save">Guardar Transacción</string>
     <string name="finance_recent_title">Movimientos Recientes</string>
+
+    <!-- Gestión de usuarios: pantalla de acceso -->
+    <string name="auth_title_login">Iniciar sesión</string>
+    <string name="auth_title_register">Crear cuenta</string>
+    <string name="auth_name">Nombre</string>
+    <string name="auth_submit_login">Entrar</string>
+    <string name="auth_submit_register">Registrarme</string>
+    <string name="auth_switch_to_register">¿No tienes cuenta? Regístrate</string>
+    <string name="auth_switch_to_login">¿Ya tienes cuenta? Inicia sesión</string>
+    <string name="auth_forgot_password">¿Olvidaste tu contraseña?</string>
+    <string name="auth_reset_sent">Te hemos enviado un correo para restablecer tu contraseña.</string>
+
+    <!-- Gestión de usuarios: errores -->
+    <string name="auth_error_empty_name">Introduce tu nombre.</string>
+    <string name="auth_error_invalid_email">El correo electrónico no es válido.</string>
+    <string name="auth_error_empty_password">Introduce la contraseña.</string>
+    <string name="auth_error_weak_password">La contraseña debe tener al menos 6 caracteres.</string>
+    <string name="auth_error_invalid_credentials">Correo o contraseña incorrectos.</string>
+    <string name="auth_error_email_in_use">Ya existe una cuenta con ese correo.</string>
+    <string name="auth_error_network">Sin conexión. Comprueba tu red e inténtalo de nuevo.</string>
+    <string name="auth_error_too_many_requests">Demasiados intentos. Espera un momento y vuelve a probar.</string>
+    <string name="auth_error_recent_login">Por seguridad, vuelve a iniciar sesión para hacer este cambio.</string>
+    <string name="auth_error_not_logged_in">No hay ninguna sesión iniciada.</string>
+    <string name="auth_error_unknown">Ha ocurrido un error inesperado. Inténtalo de nuevo.</string>
+
+    <!-- Ajustes -->
+    <string name="settings_account">Cuenta</string>
+    <string name="settings_back">Volver</string>
+    <string name="settings_guest_message">Estás usando la app sin cuenta. Inicia sesión para tener tu perfil.</string>
+    <string name="settings_sign_in">Iniciar sesión o registrarme</string>
+    <string name="settings_logout">Cerrar sesión</string>
+    <string name="settings_delete_account">Eliminar cuenta</string>
+    <string name="settings_delete_account_message">Se eliminará tu cuenta y tu perfil. Esta acción no se puede deshacer. Introduce tu contraseña para confirmar.</string>
+    <string name="settings_edit_name">Cambiar nombre</string>
+    <string name="settings_edit_name_title">Cambiar nombre</string>
+    <string name="settings_user_fallback_name">Sin nombre</string>
+
+    <!-- Ajustes: cuenta -->
+    <string name="account_personal_data">Datos personales</string>
+    <string name="account_field_name">Nombre</string>
+    <string name="account_field_email">Correo electrónico</string>
+    <string name="account_field_password">Contraseña</string>
+    <string name="account_password_mask">••••••••</string>
+    <string name="account_danger_zone">Zona de peligro</string>
+    <string name="account_change_email_title">Cambiar correo</string>
+    <string name="account_change_password_title">Cambiar contraseña</string>
+    <string name="account_new_email">Nuevo correo electrónico</string>
+    <string name="account_current_password">Contraseña actual</string>
+    <string name="account_new_password">Nueva contraseña</string>
+    <string name="account_email_verification_sent">Te hemos enviado un enlace a %1$s. El correo cambiará cuando lo confirmes.</string>
+    <string name="account_password_changed">Contraseña actualizada.</string>
+
+    <!-- Ajustes: preferencias -->
+    <string name="settings_preferences">Preferencias</string>
+    <string name="settings_appearance">Apariencia</string>
+    <string name="settings_appearance_summary">Tema y colores</string>
+    <string name="settings_accessibility">Accesibilidad</string>
+    <string name="settings_accessibility_summary">Contraste, tamaño del texto y animaciones</string>
+    <string name="settings_reset">Restablecer preferencias</string>
+    <string name="settings_reset_done">Preferencias restablecidas a sus valores por defecto.</string>
+
+    <!-- Ajustes: apariencia -->
+    <string name="settings_theme_title">Tema</string>
+    <string name="settings_theme_system">Seguir el sistema</string>
+    <string name="settings_theme_light">Claro</string>
+    <string name="settings_theme_dark">Oscuro</string>
+    <string name="settings_dynamic_color">Colores dinámicos</string>
+    <string name="settings_dynamic_color_description">Usa los colores de tu fondo de pantalla.</string>
+    <string name="settings_dynamic_color_unavailable">No disponible con el alto contraste activado.</string>
+
+    <!-- Ajustes: accesibilidad -->
+    <string name="settings_high_contrast">Alto contraste</string>
+    <string name="settings_high_contrast_description">Aumenta el contraste de textos, bordes y botones.</string>
+    <string name="settings_text_size_title">Tamaño del texto</string>
+    <string name="settings_text_size_normal">Normal (100 %)</string>
+    <string name="settings_text_size_large">Grande (115 %)</string>
+    <string name="settings_text_size_extra_large">Muy grande (130 %)</string>
+    <string name="settings_text_size_maximum">Máximo (150 %)</string>
+    <string name="settings_text_size_sample">Así se verá el texto en toda la aplicación.</string>
+    <string name="settings_reduce_motion">Reducir animaciones</string>
+    <string name="settings_reduce_motion_description">Quita las transiciones entre pantallas.</string>
+
+    <!-- Ajustes: confirmaciones -->
+    <string name="settings_logout_confirm_title">Cerrar sesión</string>
+    <string name="settings_logout_confirm_message">¿Estás seguro de que quieres cerrar sesión?</string>
+    <string name="settings_reset_confirm_title">Restablecer preferencias</string>
+    <string name="settings_reset_confirm_message">¿Estás seguro? El tema, el contraste, el tamaño del texto y las animaciones volverán a sus valores por defecto.</string>
+    <string name="settings_reset_confirm_action">Restablecer</string>
+
+    <!-- Ajustes: deshacer -->
+    <string name="settings_reset_undo">Deshacer</string>
+    <string name="settings_reset_already_default">Las preferencias ya tienen sus valores por defecto.</string>
+
+    <!-- Sincronización -->
+    <plurals name="sync_pending_changes">
+        <item quantity="one">%d cambio pendiente de sincronizar</item>
+        <item quantity="other">%d cambios pendientes de sincronizar</item>
+    </plurals>
+    <string name="sync_refresh_failed">Sin conexión con el servidor. Se sincronizará automáticamente al reconectar.</string>
 </resources>
