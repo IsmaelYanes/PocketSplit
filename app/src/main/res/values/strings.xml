@@ -113,6 +113,47 @@
     <string name="account_email_verification_sent">Te hemos enviado un enlace a %1$s. El correo cambiará cuando lo confirmes.</string>
     <string name="account_password_changed">Contraseña actualizada.</string>
 
+    <!-- Ajustes: preferencias -->
+    <string name="settings_preferences">Preferencias</string>
+    <string name="settings_appearance">Apariencia</string>
+    <string name="settings_appearance_summary">Tema y colores</string>
+    <string name="settings_accessibility">Accesibilidad</string>
+    <string name="settings_accessibility_summary">Contraste, tamaño del texto y animaciones</string>
+    <string name="settings_reset">Restablecer preferencias</string>
+    <string name="settings_reset_done">Preferencias restablecidas a sus valores por defecto.</string>
+
+    <!-- Ajustes: apariencia -->
+    <string name="settings_theme_title">Tema</string>
+    <string name="settings_theme_system">Seguir el sistema</string>
+    <string name="settings_theme_light">Claro</string>
+    <string name="settings_theme_dark">Oscuro</string>
+    <string name="settings_dynamic_color">Colores dinámicos</string>
+    <string name="settings_dynamic_color_description">Usa los colores de tu fondo de pantalla.</string>
+    <string name="settings_dynamic_color_unavailable">No disponible con el alto contraste activado.</string>
+
+    <!-- Ajustes: accesibilidad -->
+    <string name="settings_high_contrast">Alto contraste</string>
+    <string name="settings_high_contrast_description">Aumenta el contraste de textos, bordes y botones.</string>
+    <string name="settings_text_size_title">Tamaño del texto</string>
+    <string name="settings_text_size_normal">Normal (100 %)</string>
+    <string name="settings_text_size_large">Grande (115 %)</string>
+    <string name="settings_text_size_extra_large">Muy grande (130 %)</string>
+    <string name="settings_text_size_maximum">Máximo (150 %)</string>
+    <string name="settings_text_size_sample">Así se verá el texto en toda la aplicación.</string>
+    <string name="settings_reduce_motion">Reducir animaciones</string>
+    <string name="settings_reduce_motion_description">Quita las transiciones entre pantallas.</string>
+
+    <!-- Ajustes: confirmaciones -->
+    <string name="settings_logout_confirm_title">Cerrar sesión</string>
+    <string name="settings_logout_confirm_message">¿Estás seguro de que quieres cerrar sesión?</string>
+    <string name="settings_reset_confirm_title">Restablecer preferencias</string>
+    <string name="settings_reset_confirm_message">¿Estás seguro? El tema, el contraste, el tamaño del texto y las animaciones volverán a sus valores por defecto.</string>
+    <string name="settings_reset_confirm_action">Restablecer</string>
+    
+    <!-- Ajustes: deshacer -->
+    <string name="settings_reset_undo">Deshacer</string>
+    <string name="settings_reset_already_default">Las preferencias ya tienen sus valores por defecto.</string>
+
     <!-- Sincronización -->
     <plurals name="sync_pending_changes">
         <item quantity="one">%d cambio pendiente de sincronizar</item>
