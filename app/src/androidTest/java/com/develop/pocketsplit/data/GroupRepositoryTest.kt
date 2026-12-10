@@ -35,8 +35,8 @@ class GroupRepositoryTest {
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, PocketSplitDatabase::class.java).build()
-        repository = GroupRepository(db)
-        financeRepository = FinanceRepository(db)
+        repository = GroupRepository(db, FixedOwnerProvider("test-user"))
+        financeRepository = FinanceRepository(db, FixedOwnerProvider("test-user"))
     }
 
     @After

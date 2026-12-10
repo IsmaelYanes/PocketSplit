@@ -5,6 +5,9 @@ import android.database.sqlite.SQLiteException
 import androidx.room.InvalidationTracker
 import androidx.room.withTransaction
 import com.develop.pocketsplit.data.local.PocketSplitDatabase
+import com.develop.pocketsplit.data.sync.FirebaseOwnerProvider
+import com.develop.pocketsplit.data.sync.OwnerProvider
+import com.develop.pocketsplit.data.sync.SyncTrigger
 import com.develop.pocketsplit.domain.AllocationError
 import com.develop.pocketsplit.domain.AllocationResult
 import com.develop.pocketsplit.domain.BalanceCalculationError
@@ -18,6 +21,7 @@ import com.develop.pocketsplit.model.Finance
 import com.develop.pocketsplit.model.GroupParticipant
 import com.develop.pocketsplit.model.Settlement
 import com.develop.pocketsplit.model.SharedExpense
+import com.develop.pocketsplit.model.SyncState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -35,6 +39,7 @@ sealed interface CreateGroupResult {
     object InvalidName : CreateGroupResult
     object DuplicateParticipant : CreateGroupResult
     object TooFewParticipants : CreateGroupResult
+    object NotLoggedIn : CreateGroupResult
     data class StorageError(val cause: SQLiteException) : CreateGroupResult
 }
 
@@ -119,7 +124,11 @@ sealed interface GroupOverviewResult {
     data class StorageError(val cause: SQLiteException) : GroupOverviewResult
 }
 
-class GroupRepository(private val database: PocketSplitDatabase) {
+class GroupRepository(
+    private val database: PocketSplitDatabase,
+    private val owner: OwnerProvider = FirebaseOwnerProvider(),
+    private val syncTrigger: SyncTrigger = SyncTrigger.None
+) {
 
     private val financeDao = database.financeDao()
     private val participantDao = database.groupParticipantDao()
@@ -132,7 +141,11 @@ class GroupRepository(private val database: PocketSplitDatabase) {
     fun observeExpenses(groupId: String): Flow<List<SharedExpense>> =
         expenseDao.observeByFinanceId(groupId)
 
-    suspend fun createGroup(name: String, participantNames: List<String>): CreateGroupResult {
+    suspend fun createGroup(
+        name: String,
+        participantNames: List<String>,
+        creatorParticipantIndex: Int = 0
+    ): CreateGroupResult {
         val trimmedName = name.trim()
         val names = participantNames.map(String::trim)
         if (trimmedName.isEmpty() || names.any(String::isEmpty)) {
@@ -145,20 +158,29 @@ class GroupRepository(private val database: PocketSplitDatabase) {
         }
         if (names.size < 2) return CreateGroupResult.TooFewParticipants
 
-        val finance = Finance(name = trimmedName, isGroup = true)
+        val me = owner.current()
+        if (me.isEmpty()) return CreateGroupResult.NotLoggedIn
+        val finance = Finance(
+            name = trimmedName,
+            isGroup = true,
+            ownerId = me,
+            groupOwnerId = me
+        )
         return try {
             database.withTransaction {
                 financeDao.insert(finance)
-                names.zip(nameKeys).forEach { (participantName, key) ->
+                names.zip(nameKeys).forEachIndexed { index, (participantName, key) ->
                     participantDao.insert(
                         GroupParticipant(
                             financeId = finance.id,
                             name = participantName,
-                            nameKey = key
+                            nameKey = key,
+                            linkedUid = if (index == creatorParticipantIndex && me.isNotEmpty()) me else null
                         )
                     )
                 }
             }
+            syncTrigger.requestSync()
             CreateGroupResult.Created(finance)
         } catch (exception: SQLiteException) {
             CreateGroupResult.StorageError(exception)
@@ -187,7 +209,7 @@ class GroupRepository(private val database: PocketSplitDatabase) {
                 )
                 participantDao.insert(participant)
                 AddParticipantResult.Added(participant)
-            }
+            }.also { if (it is AddParticipantResult.Added) syncTrigger.requestSync() }
         } catch (exception: SQLiteConstraintException) {
             val duplicateExists = try {
                 participantDao.getByNameKey(groupId, key) != null
@@ -217,13 +239,33 @@ class GroupRepository(private val database: PocketSplitDatabase) {
                 val participant = participantDao.getById(groupId, participantId)
                     ?: return@withTransaction RemoveParticipantResult.NotFound
 
+                val now = System.currentTimeMillis()
                 if (participantDao.hasHistory(participantId)) {
-                    participantDao.update(participant.copy(isActive = false))
+                    participantDao.update(
+                        participant.copy(
+                            isActive = false,
+                            updatedAt = now,
+                            syncState = SyncState.PENDING
+                        )
+                    )
                     RemoveParticipantResult.Deactivated
                 } else {
-                    participantDao.delete(groupId, participantId)
+                    // Borrado lógico: se borra en Firestore en la siguiente subida. El sufijo
+                    // libera el nombre para el índice único (financeId, nameKey).
+                    participantDao.update(
+                        participant.copy(
+                            deleted = true,
+                            nameKey = "${participant.nameKey}#del#${participant.id}",
+                            updatedAt = now,
+                            syncState = SyncState.PENDING
+                        )
+                    )
                     RemoveParticipantResult.Removed
                 }
+            }.also {
+                if (it is RemoveParticipantResult.Removed ||
+                    it is RemoveParticipantResult.Deactivated
+                ) syncTrigger.requestSync()
             }
         } catch (exception: SQLiteException) {
             RemoveParticipantResult.StorageError(exception)
@@ -236,9 +278,13 @@ class GroupRepository(private val database: PocketSplitDatabase) {
                 if (finance?.isGroup != true) {
                     return@withTransaction DeleteGroupResult.NotFound
                 }
-                financeDao.deleteById(groupId)
+                if (finance.ownerId.isEmpty()) {
+                    financeDao.deleteById(groupId) // nunca asociado a una cuenta: nada que sincronizar
+                } else {
+                    financeDao.markDeleted(groupId, System.currentTimeMillis())
+                }
                 DeleteGroupResult.Deleted
-            }
+            }.also { if (it is DeleteGroupResult.Deleted) syncTrigger.requestSync() }
         } catch (exception: SQLiteException) {
             DeleteGroupResult.StorageError(exception)
         }
@@ -276,7 +322,9 @@ class GroupRepository(private val database: PocketSplitDatabase) {
 
                 val savedExpense = expense.copy(
                     financeId = groupId,
-                    description = description
+                    description = description,
+                    syncState = SyncState.PENDING,
+                    deleted = false
                 )
                 when (
                     val allocation = GroupExpenseAllocator.allocate(
@@ -296,7 +344,7 @@ class GroupRepository(private val database: PocketSplitDatabase) {
                         CreateExpenseResult.Created(savedExpense)
                     }
                 }
-            }
+            }.also { if (it is CreateExpenseResult.Created) syncTrigger.requestSync() }
         } catch (exception: SQLiteException) {
             CreateExpenseResult.StorageError(exception)
         }
@@ -350,7 +398,9 @@ class GroupRepository(private val database: PocketSplitDatabase) {
                     payerId = payer.id,
                     description = description,
                     createdAt = original.createdAt,
-                    updatedAt = System.currentTimeMillis()
+                    updatedAt = System.currentTimeMillis(),
+                    syncState = SyncState.PENDING,
+                    deleted = false
                 )
                 when (
                     val allocation = GroupExpenseAllocator.allocate(
@@ -371,7 +421,7 @@ class GroupRepository(private val database: PocketSplitDatabase) {
                         EditExpenseResult.Updated(savedExpense)
                     }
                 }
-            }
+            }.also { if (it is EditExpenseResult.Updated) syncTrigger.requestSync() }
         } catch (exception: SQLiteException) {
             EditExpenseResult.StorageError(exception)
         }
@@ -407,9 +457,11 @@ class GroupRepository(private val database: PocketSplitDatabase) {
                 if (expenseDao.getById(expenseId) == null) {
                     return@withTransaction DeleteExpenseResult.NotFound
                 }
-                expenseDao.deleteById(expenseId)
+                expenseDao.markDeleted(expenseId, System.currentTimeMillis())
+                // El reparto de un gasto borrado no hace falta: libera también a los participantes.
+                expenseDao.deleteSharesByExpenseId(expenseId)
                 DeleteExpenseResult.Deleted
-            }
+            }.also { if (it is DeleteExpenseResult.Deleted) syncTrigger.requestSync() }
         } catch (exception: SQLiteException) {
             DeleteExpenseResult.StorageError(exception)
         }
@@ -443,7 +495,7 @@ class GroupRepository(private val database: PocketSplitDatabase) {
                 )
                 settlementDao.insert(settlement)
                 RecordSettlementResult.Recorded(settlement)
-            }
+            }.also { if (it is RecordSettlementResult.Recorded) syncTrigger.requestSync() }
         } catch (exception: SQLiteException) {
             RecordSettlementResult.StorageError(exception)
         }
@@ -455,10 +507,17 @@ class GroupRepository(private val database: PocketSplitDatabase) {
                 val settlement = settlementDao.getById(settlementId)
                     ?: return@withTransaction VoidSettlementResult.NotFound
                 if (settlement.voidedAt == null) {
-                    settlementDao.update(settlement.copy(voidedAt = System.currentTimeMillis()))
+                    val now = System.currentTimeMillis()
+                    settlementDao.update(
+                        settlement.copy(
+                            voidedAt = now,
+                            updatedAt = now,
+                            syncState = SyncState.PENDING
+                        )
+                    )
                 }
                 VoidSettlementResult.Voided
-            }
+            }.also { if (it is VoidSettlementResult.Voided) syncTrigger.requestSync() }
         } catch (exception: SQLiteException) {
             VoidSettlementResult.StorageError(exception)
         }

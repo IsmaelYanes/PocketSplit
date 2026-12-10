@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PersonAdd
@@ -58,10 +59,12 @@ import com.develop.pocketsplit.domain.SettlementSuggestion
 import com.develop.pocketsplit.model.GroupParticipant
 import com.develop.pocketsplit.model.Settlement
 import com.develop.pocketsplit.model.SharedExpense
+import com.develop.pocketsplit.model.displayName
 import com.develop.pocketsplit.ui.components.AddGroupParticipantDialog
 import com.develop.pocketsplit.ui.components.ConfirmDeleteDialog
 import com.develop.pocketsplit.ui.components.GroupExpenseDialog
 import com.develop.pocketsplit.ui.components.GroupSettlementDialog
+import com.develop.pocketsplit.ui.components.InviteMemberDialog
 import com.develop.pocketsplit.ui.viewmodel.GroupFinanceViewModel
 import com.develop.pocketsplit.util.EuroCurrencyFormatter
 
@@ -85,11 +88,21 @@ fun GroupFinanceScreen(
     var settlementToVoid by remember { mutableStateOf<Settlement?>(null) }
     var groupMenuExpanded by remember { mutableStateOf(false) }
     var showDeleteGroupConfirmation by rememberSaveable { mutableStateOf(false) }
+    var showInviteDialog by rememberSaveable { mutableStateOf(false) }
+    var identityDismissed by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.shouldDismissAddDialog) {
         if (state.shouldDismissAddDialog) {
             showAddDialog = false
             viewModel.consumeAddParticipantSuccess()
+        }
+    }
+    LaunchedEffect(state.sharing.shouldDismissInvite) {
+        if (state.sharing.shouldDismissInvite) {
+            // Se vuelve a la lista de participantes, donde se muestra "Invitación enviada".
+            showInviteDialog = false
+            showParticipantManagement = true
+            viewModel.consumeInviteDismiss()
         }
     }
     LaunchedEffect(state.expenseEditor.shouldDismiss) {
@@ -209,6 +222,16 @@ fun GroupFinanceScreen(
                         text = stringResource(R.string.group_shared_label),
                         style = MaterialTheme.typography.titleMedium
                     )
+                    if (state.isShared) {
+                        Text(
+                            text = stringResource(
+                                R.string.group_members_count,
+                                state.finance?.memberCount ?: 1
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(16.dp))
@@ -280,7 +303,8 @@ fun GroupFinanceScreen(
                                         } else {
                                             BalanceRow(
                                                 participant = participant,
-                                                balanceCents = balance
+                                                balanceCents = balance,
+                                                currentUid = state.currentUid
                                             )
                                         }
                                     }
@@ -325,6 +349,7 @@ fun GroupFinanceScreen(
                                         SettlementSuggestionRow(
                                             suggestion = suggestion,
                                             participants = overview.participants,
+                                            currentUid = state.currentUid,
                                             enabled = !state.settlementEditor.isOpen &&
                                                 !state.settlementFeedback.isVoiding &&
                                                 state.participants.size >= 2,
@@ -517,8 +542,9 @@ fun GroupFinanceScreen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val participantFeedback =
-                        state.participantErrorMessage ?: state.participantMessage
+                    val participantFeedback = state.participantErrorMessage
+                        ?: state.participantMessage
+                        ?: state.sharing.inviteMessage
                     if (participantFeedback != null) {
                         Text(
                             text = participantFeedback,
@@ -529,6 +555,22 @@ fun GroupFinanceScreen(
                             }
                         )
                     }
+                    TextButton(
+                        onClick = {
+                            showParticipantManagement = false
+                            viewModel.clearInviteFeedback()
+                            showInviteDialog = true
+                        },
+                        enabled = !state.isSavingParticipant
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Email,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.group_invite_action))
+                    }
                     if (state.participants.isEmpty()) {
                         Text(
                             text = stringResource(R.string.group_participants_empty),
@@ -538,6 +580,7 @@ fun GroupFinanceScreen(
                     state.participants.forEach { participant ->
                         ParticipantRow(
                             participant = participant,
+                            currentUid = state.currentUid,
                             enabled = !state.isSavingParticipant,
                             onRemove = { participantToRemove = participant }
                         )
@@ -580,6 +623,64 @@ fun GroupFinanceScreen(
         )
     }
 
+    if (showInviteDialog) {
+        InviteMemberDialog(
+            isSending = state.sharing.isInviting,
+            submissionError = state.sharing.inviteError,
+            onDismiss = {
+                showInviteDialog = false
+                viewModel.resetInvite()
+            },
+            onInputChanged = viewModel::clearInviteFeedback,
+            onConfirm = viewModel::inviteByEmail
+        )
+    }
+
+    // Tras unirse a un grupo compartido: "¿quién eres?" para asociar los gastos a la cuenta.
+    if (state.needsIdentity && !identityDismissed) {
+        AlertDialog(
+            onDismissRequest = { identityDismissed = true },
+            title = { Text(stringResource(R.string.group_identity_title)) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(stringResource(R.string.group_identity_message))
+                    state.sharing.identityError?.let { message ->
+                        Text(text = message, color = MaterialTheme.colorScheme.error)
+                    }
+                    state.participants
+                        .filter { it.isActive && it.linkedUid == null }
+                        .forEach { participant ->
+                            TextButton(
+                                onClick = { viewModel.linkMeToParticipant(participant.id) },
+                                enabled = !state.sharing.isLinkingIdentity,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(participant.name)
+                            }
+                        }
+                    TextButton(
+                        onClick = viewModel::joinAsNewParticipant,
+                        enabled = !state.sharing.isLinkingIdentity,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.group_identity_new))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { identityDismissed = true }) {
+                    Text(stringResource(R.string.group_identity_later))
+                }
+            }
+        )
+    }
+
     participantToRemove?.let { participant ->
         ConfirmDeleteDialog(
             title = stringResource(R.string.group_participant_remove_title),
@@ -597,6 +698,7 @@ fun GroupFinanceScreen(
 
     if (state.expenseEditor.isOpen) {
         GroupExpenseDialog(
+            currentUid = state.currentUid,
             groupId = state.finance?.id.orEmpty(),
             participants = state.participants,
             expense = state.expenseEditor.expense,
@@ -614,6 +716,7 @@ fun GroupFinanceScreen(
 
     if (state.settlementEditor.isOpen) {
         GroupSettlementDialog(
+            currentUid = state.currentUid,
             groupId = state.finance?.id.orEmpty(),
             participants = state.participants,
             initialFromParticipantId = state.settlementEditor.fromParticipantId,
@@ -634,6 +737,7 @@ fun GroupFinanceScreen(
         SettlementVoidConfirmationDialog(
             settlement = settlement,
             participants = state.participants,
+            currentUid = state.currentUid,
             onDismiss = { settlementToVoid = null },
             onConfirm = {
                 settlementToVoid = null
@@ -717,7 +821,8 @@ fun GroupFinanceScreen(
 @Composable
 private fun BalanceRow(
     participant: GroupParticipant,
-    balanceCents: Long
+    balanceCents: Long,
+    currentUid: String = ""
 ) {
     val statusText = stringResource(
         when {
@@ -737,7 +842,7 @@ private fun BalanceRow(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = participant.name,
+                    text = participant.displayName(currentUid),
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
@@ -758,6 +863,7 @@ private fun BalanceRow(
 private fun SettlementSuggestionRow(
     suggestion: SettlementSuggestion,
     participants: List<GroupParticipant>,
+    currentUid: String = "",
     enabled: Boolean,
     onClick: () -> Unit
 ) {
@@ -779,8 +885,8 @@ private fun SettlementSuggestionRow(
             Text(
                 text = stringResource(
                     R.string.group_suggestion_summary,
-                    from.name,
-                    to.name,
+                    from.displayName(currentUid),
+                    to.displayName(currentUid),
                     EuroCurrencyFormatter.formatCents(suggestion.amountCents)
                 ),
                 style = MaterialTheme.typography.bodyLarge
@@ -796,6 +902,7 @@ private fun SettlementSuggestionRow(
 private fun SettlementHistoryRow(
     settlement: Settlement,
     participants: List<GroupParticipant>,
+    currentUid: String = "",
     enabled: Boolean,
     onVoid: () -> Unit
 ) {
@@ -828,8 +935,8 @@ private fun SettlementHistoryRow(
                 Text(
                     text = stringResource(
                         R.string.group_settlement_summary,
-                        from.name,
-                        to.name,
+                        from.displayName(currentUid),
+                        to.displayName(currentUid),
                         EuroCurrencyFormatter.formatCents(settlement.amountCents)
                     ),
                     style = MaterialTheme.typography.bodyLarge
@@ -860,6 +967,7 @@ private fun SettlementHistoryRow(
 private fun SettlementVoidConfirmationDialog(
     settlement: Settlement,
     participants: List<GroupParticipant>,
+    currentUid: String = "",
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
@@ -879,8 +987,8 @@ private fun SettlementVoidConfirmationDialog(
                 Text(
                     stringResource(
                         R.string.group_settlement_void_message,
-                        from.name,
-                        to.name,
+                        from.displayName(currentUid),
+                        to.displayName(currentUid),
                         EuroCurrencyFormatter.formatCents(settlement.amountCents)
                     )
                 )
@@ -904,9 +1012,11 @@ private fun SettlementVoidConfirmationDialog(
 @Composable
 private fun ParticipantRow(
     participant: GroupParticipant,
+    currentUid: String = "",
     enabled: Boolean,
     onRemove: () -> Unit
 ) {
+    val isMe = participant.linkedUid != null && currentUid.isNotEmpty() && participant.linkedUid == currentUid
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -917,12 +1027,12 @@ private fun ParticipantRow(
             Surface(
                 modifier = Modifier.size(36.dp),
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.secondaryContainer
+                color = if (isMe) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
                         text = participant.name.firstOrNull()?.uppercase(Locale.ROOT) ?: "?",
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        color = if (isMe) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
                         style = MaterialTheme.typography.titleMedium
                     )
                 }
@@ -930,17 +1040,24 @@ private fun ParticipantRow(
             Spacer(Modifier.size(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = participant.name,
+                    text = participant.displayName(currentUid),
                     style = MaterialTheme.typography.bodyLarge
                 )
+                val statusText = stringResource(
+                    if (participant.isActive) {
+                        R.string.group_participant_active
+                    } else {
+                        R.string.group_participant_inactive
+                    }
+                )
+                val linkedLabel = if (isMe) {
+                    stringResource(R.string.group_participant_me_linked)
+                } else if (participant.linkedUid != null) {
+                    stringResource(R.string.group_participant_linked)
+                } else null
+
                 Text(
-                    text = stringResource(
-                        if (participant.isActive) {
-                            R.string.group_participant_active
-                        } else {
-                            R.string.group_participant_inactive
-                        }
-                    ),
+                    text = if (linkedLabel != null) "$statusText · $linkedLabel" else statusText,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

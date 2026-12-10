@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Upsert
 import com.develop.pocketsplit.model.Settlement
 import kotlinx.coroutines.flow.Flow
 
@@ -24,4 +25,27 @@ interface SettlementDao {
 
     @Update
     suspend fun update(settlement: Settlement)
+
+    // ------------------------------------------------------- sincronización
+
+    @Query(
+        "SELECT s.* FROM settlements s " +
+                "INNER JOIN finances f ON f.id = s.financeId " +
+                "WHERE f.ownerId = :ownerId AND s.syncState = 'PENDING'"
+    )
+    suspend fun getPending(ownerId: String): List<Settlement>
+
+    @Query(
+        "SELECT COUNT(*) FROM settlements s " +
+                "INNER JOIN finances f ON f.id = s.financeId " +
+                "WHERE f.ownerId = :ownerId AND s.syncState = 'PENDING'"
+    )
+    fun observePendingCount(ownerId: String): Flow<Int>
+
+    @Upsert
+    suspend fun upsert(settlement: Settlement)
+
+    /** Solo si no se ha vuelto a editar mientras se subía; si no, sigue PENDING. */
+    @Query("UPDATE settlements SET syncState = 'SYNCED' WHERE id = :id AND updatedAt = :updatedAt")
+    suspend fun markSynced(id: String, updatedAt: Long)
 }

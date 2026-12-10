@@ -45,6 +45,7 @@ import com.develop.pocketsplit.domain.SplitMethod
 import com.develop.pocketsplit.model.ExpenseShare
 import com.develop.pocketsplit.model.GroupParticipant
 import com.develop.pocketsplit.model.SharedExpense
+import com.develop.pocketsplit.model.displayName
 import java.time.LocalDate
 
 @Composable
@@ -58,6 +59,7 @@ fun GroupExpenseDialog(
     loadFailed: Boolean,
     isSaving: Boolean,
     submissionError: String?,
+    currentUid: String = "",
     onDismiss: () -> Unit,
     onInputChanged: () -> Unit,
     onSubmit: (GroupExpenseFormData) -> Unit
@@ -224,7 +226,7 @@ fun GroupExpenseDialog(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    payerOptions.firstOrNull { it.id == payerId }?.name
+                                    payerOptions.firstOrNull { it.id == payerId }?.displayName(currentUid)
                                         ?: stringResource(R.string.group_expense_payer_required)
                                 )
                             }
@@ -236,10 +238,10 @@ fun GroupExpenseDialog(
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                if (participant.isActive) participant.name
+                                                if (participant.isActive) participant.displayName(currentUid)
                                                 else stringResource(
                                                     R.string.group_participant_inactive_name,
-                                                    participant.name
+                                                    participant.displayName(currentUid)
                                                 )
                                             )
                                         },
@@ -360,10 +362,10 @@ fun GroupExpenseDialog(
                                         enabled = !isSaving
                                     )
                                     Text(
-                                        text = if (participant.isActive) participant.name
+                                        text = if (participant.isActive) participant.displayName(currentUid)
                                         else stringResource(
                                             R.string.group_participant_inactive_name,
-                                            participant.name
+                                            participant.displayName(currentUid)
                                         )
                                     )
                                 }
@@ -378,7 +380,7 @@ fun GroupExpenseDialog(
                                             Text(
                                                 stringResource(
                                                     splitValueLabel(splitMethod),
-                                                    participant.name
+                                                    participant.displayName(currentUid)
                                                 )
                                             )
                                         },

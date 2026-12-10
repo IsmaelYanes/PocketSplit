@@ -44,8 +44,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.develop.pocketsplit.R
 import com.develop.pocketsplit.model.Finance
+import com.develop.pocketsplit.model.GroupInvitation
 import com.develop.pocketsplit.ui.components.AddGroupDialog
 import com.develop.pocketsplit.ui.components.AddFinanceDialog
+import com.develop.pocketsplit.ui.components.InvitationCard
 import com.develop.pocketsplit.ui.components.RoundedListItem
 import com.develop.pocketsplit.ui.theme.PocketSplitTheme
 import com.develop.pocketsplit.ui.viewmodel.HomeUiState
@@ -85,11 +87,14 @@ fun HomeScreen(
             viewModel.resetGroupCreationState()
             showAddOptions = true
         },
-        onRefresh = viewModel::refresh
+        onRefresh = viewModel::refresh,
+        onAcceptInvitation = viewModel::acceptInvitation,
+        onDeclineInvitation = viewModel::declineInvitation
     )
 
     if (showAddOptions) {
         AddFinanceChoiceDialog(
+            isLoggedIn = state.isLoggedIn,
             onDismiss = { showAddOptions = false },
             onCreatePersonal = {
                 showAddOptions = false
@@ -124,13 +129,16 @@ fun HomeScreen(
             isSaving = state.isCreatingGroup,
             submissionError = state.groupCreationError,
             onInputChanged = viewModel::clearGroupCreationError,
-            onConfirm = viewModel::createGroup
+            onConfirm = { name, participantNames, creatorIndex ->
+                viewModel.createGroup(name, participantNames, creatorIndex)
+            }
         )
     }
 }
 
 @Composable
 private fun AddFinanceChoiceDialog(
+    isLoggedIn: Boolean,
     onDismiss: () -> Unit,
     onCreatePersonal: () -> Unit,
     onCreateGroup: () -> Unit
@@ -139,13 +147,26 @@ private fun AddFinanceChoiceDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.home_add_choice_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(stringResource(R.string.home_add_choice_message))
                 TextButton(onClick = onCreatePersonal) {
                     Text(stringResource(R.string.home_add_personal))
                 }
-                TextButton(onClick = onCreateGroup) {
+                TextButton(
+                    onClick = onCreateGroup,
+                    enabled = isLoggedIn
+                ) {
                     Text(stringResource(R.string.home_add_group))
+                }
+                if (!isLoggedIn) {
+                    Text(
+                        text = stringResource(R.string.group_create_guest_error),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         },
@@ -164,7 +185,9 @@ fun HomeContent(
     onFinanceClick: (Finance) -> Unit,
     onAddClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onRefresh: () -> Unit = {}
+    onRefresh: () -> Unit = {},
+    onAcceptInvitation: (GroupInvitation) -> Unit = {},
+    onDeclineInvitation: (GroupInvitation) -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -242,6 +265,24 @@ fun HomeContent(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    // Invitaciones a grupos compartidos: se responden desde aquí.
+                    if (state.invitationError != null) {
+                        item(key = "invitation-error") {
+                            Text(
+                                text = state.invitationError,
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                    items(state.invitations, key = { "invitation:${it.id}" }) { invitation ->
+                        InvitationCard(
+                            invitation = invitation,
+                            isBusy = state.invitationBusyId == invitation.id,
+                            onAccept = { onAcceptInvitation(invitation) },
+                            onDecline = { onDeclineInvitation(invitation) }
+                        )
+                    }
                     if (state.finances.isEmpty()) {
                         item { Text(stringResource(R.string.home_empty)) }
                     }

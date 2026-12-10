@@ -1,5 +1,6 @@
 package com.develop.pocketsplit.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -34,5 +35,8 @@ data class SharedExpense(
     val date: String = LocalDate.now().toString(),
     val splitMethod: SplitMethod,
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "'PENDING'") val syncState: SyncState = SyncState.PENDING,
+    /** Borrado lógico: se conserva hasta confirmar el borrado en Firestore. */
+    @ColumnInfo(defaultValue = "0") val deleted: Boolean = false
 )

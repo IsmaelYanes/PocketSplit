@@ -29,6 +29,7 @@ import com.develop.pocketsplit.R
 import com.develop.pocketsplit.domain.GroupSettlementDraft
 import com.develop.pocketsplit.domain.GroupSettlementFormData
 import com.develop.pocketsplit.model.GroupParticipant
+import com.develop.pocketsplit.model.displayName
 import com.develop.pocketsplit.util.EuroCurrencyFormatter
 
 @Composable
@@ -45,7 +46,8 @@ fun GroupSettlementDialog(
     onInputChanged: () -> Unit,
     onPrepare: (GroupSettlementFormData) -> Unit,
     onCancelConfirmation: () -> Unit,
-    onConfirm: () -> Unit
+    onConfirm: () -> Unit,
+    currentUid: String = ""
 ) {
     var fromParticipantId by remember(groupId, initialFromParticipantId) {
         mutableStateOf(initialFromParticipantId)
@@ -88,6 +90,7 @@ fun GroupSettlementDialog(
                         label = stringResource(R.string.group_settlement_from_label),
                         participants = participants,
                         selectedId = fromParticipantId,
+                        currentUid = currentUid,
                         onSelect = {
                             fromParticipantId = it
                             onInputChanged()
@@ -97,6 +100,7 @@ fun GroupSettlementDialog(
                         label = stringResource(R.string.group_settlement_to_label),
                         participants = participants,
                         selectedId = toParticipantId,
+                        currentUid = currentUid,
                         onSelect = {
                             toParticipantId = it
                             onInputChanged()
@@ -124,10 +128,10 @@ fun GroupSettlementDialog(
             } else {
                 val fromName = participants
                     .firstOrNull { it.id == pendingConfirmation.fromParticipantId }
-                    ?.name.orEmpty()
+                    ?.displayName(currentUid).orEmpty()
                 val toName = participants
                     .firstOrNull { it.id == pendingConfirmation.toParticipantId }
-                    ?.name.orEmpty()
+                    ?.displayName(currentUid).orEmpty()
                 Text(
                     stringResource(
                         R.string.group_settlement_confirm_message,
@@ -194,6 +198,7 @@ private fun ParticipantPicker(
     label: String,
     participants: List<GroupParticipant>,
     selectedId: String,
+    currentUid: String = "",
     onSelect: (String) -> Unit
 ) {
     var expanded by remember(label) { mutableStateOf(false) }
@@ -209,8 +214,11 @@ private fun ParticipantPicker(
             ) {
                 Text(
                     selectedParticipant?.let {
-                        if (it.isActive) it.name
-                        else stringResource(R.string.group_participant_inactive_name, it.name)
+                        if (it.isActive) it.displayName(currentUid)
+                        else stringResource(
+                            R.string.group_participant_inactive_name,
+                            it.displayName(currentUid)
+                        )
                     } ?: stringResource(R.string.group_settlement_participants_invalid)
                 )
             }
@@ -222,10 +230,10 @@ private fun ParticipantPicker(
                     DropdownMenuItem(
                         text = {
                             Text(
-                                if (participant.isActive) participant.name
+                                if (participant.isActive) participant.displayName(currentUid)
                                 else stringResource(
                                     R.string.group_participant_inactive_name,
-                                    participant.name
+                                    participant.displayName(currentUid)
                                 )
                             )
                         },
