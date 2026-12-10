@@ -6,6 +6,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.develop.pocketsplit.data.local.PocketSplitDatabase
+import com.develop.pocketsplit.data.repository.GroupSyncRepository
 import com.develop.pocketsplit.data.repository.SyncRepository
 import com.develop.pocketsplit.data.sync.FirebaseOwnerProvider
 import com.develop.pocketsplit.data.sync.SyncScheduler
@@ -17,7 +18,9 @@ class PocketSplitApp : Application() {
     override fun onCreate() {
         super.onCreate()
 
-        val sync = SyncRepository(PocketSplitDatabase.getInstance(this))
+        val database = PocketSplitDatabase.getInstance(this)
+        val sync = SyncRepository(database)
+        val groupSync = GroupSyncRepository(database)
         val owner = FirebaseOwnerProvider()
         val process = ProcessLifecycleOwner.get()
 
@@ -32,7 +35,9 @@ class PocketSplitApp : Application() {
 
                 // Solo se escucha el servidor con la app visible (ahorra batería y datos).
                 process.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                    sync.pullChanges(ownerId)
+                    // Cada pullChanges suspende mientras escucha: se lanzan en paralelo.
+                    launch { sync.pullChanges(ownerId) }
+                    launch { groupSync.pullChanges(ownerId) }
                 }
             }
         }

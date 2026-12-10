@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.develop.pocketsplit.data.local.PocketSplitDatabase
+import com.develop.pocketsplit.data.repository.GroupSyncRepository
 import com.develop.pocketsplit.data.repository.SyncRepository
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
@@ -19,9 +20,12 @@ class SyncWorker(
         val ownerId = FirebaseOwnerProvider().current()
         if (ownerId.isEmpty()) return Result.success() // sin cuenta no hay nada que subir
 
-        val sync = SyncRepository(PocketSplitDatabase.getInstance(applicationContext))
+        val database = PocketSplitDatabase.getInstance(applicationContext)
+        val sync = SyncRepository(database)
+        val groupSync = GroupSyncRepository(database)
         return try {
             sync.pushPending(ownerId)
+            groupSync.pushPending(ownerId)
             Result.success()
         } catch (e: CancellationException) {
             throw e
