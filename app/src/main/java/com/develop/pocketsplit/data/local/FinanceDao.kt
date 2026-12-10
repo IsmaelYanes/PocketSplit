@@ -43,6 +43,10 @@ interface FinanceDao {
     @Query("SELECT * FROM finances WHERE ownerId = :ownerId AND syncState = 'PENDING'")
     suspend fun getPending(ownerId: String): List<Finance>
 
+    /** Grupos compartidos con cambios locales sin subir (se publican en groups/{id}). */
+    @Query("SELECT * FROM finances WHERE ownerId = :ownerId AND isGroup = 1 AND syncState = 'PENDING'")
+    suspend fun getPendingGroups(ownerId: String): List<Finance>
+
     @Query("SELECT * FROM finances WHERE ownerId = :ownerId")
     suspend fun getAllByOwner(ownerId: String): List<Finance>
 
