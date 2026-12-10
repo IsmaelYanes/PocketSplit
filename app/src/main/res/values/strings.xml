@@ -298,6 +298,14 @@
     <string name="group_identity_later">Más tarde</string>
     <string name="group_identity_error">No se pudo guardar tu elección.</string>
 
+    <!-- Invitaciones recibidas -->
+    <string name="group_invitation_title">Invitación a «%1$s»</string>
+    <string name="group_invitation_from">Te invita %1$s</string>
+    <string name="group_invitation_from_unknown">Te han invitado a un grupo compartido</string>
+    <string name="group_invitation_accept">Aceptar</string>
+    <string name="group_invitation_decline">Rechazar</string>
+    <string name="group_invitation_error">No se pudo responder a la invitación. Comprueba tu conexión e inténtalo de nuevo.</string>
+
     <!-- Sincronización -->
     <plurals name="sync_pending_changes">
         <item quantity="one">%d cambio pendiente de sincronizar</item>

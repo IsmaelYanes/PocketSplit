@@ -9,19 +9,24 @@ import com.develop.pocketsplit.data.local.PocketSplitDatabase
 import com.develop.pocketsplit.data.repository.CreateGroupResult
 import com.develop.pocketsplit.data.repository.FinanceRepository
 import com.develop.pocketsplit.data.repository.GroupRepository
+import com.develop.pocketsplit.data.repository.GroupSharingRepository
+import com.develop.pocketsplit.data.repository.GroupSyncRepository
 import com.develop.pocketsplit.data.repository.SyncRepository
 import com.develop.pocketsplit.data.sync.FirebaseOwnerProvider
 import com.develop.pocketsplit.data.sync.SyncScheduler
+import com.develop.pocketsplit.model.GroupInvitation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -29,24 +34,45 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val database = PocketSplitDatabase.getInstance(application)
     private val owner = FirebaseOwnerProvider()
+    private val syncTrigger = SyncScheduler.trigger(application)
     private val repository = FinanceRepository(
         database = database,
         owner = owner,
-        syncTrigger = SyncScheduler.trigger(application)
+        syncTrigger = syncTrigger
     )
-    private val groupRepository = GroupRepository(database)
+    private val groupRepository = GroupRepository(database, owner, syncTrigger)
     private val syncRepository = SyncRepository(database)
+    private val groupSyncRepository = GroupSyncRepository(database)
+    private val sharingRepository = GroupSharingRepository(database, syncTrigger = syncTrigger)
 
     private val financeCreationState = MutableStateFlow(FinanceCreationState())
     private val groupCreationState = MutableStateFlow(GroupCreationState())
     private val refreshState = MutableStateFlow(RefreshState())
+    private val invitationAction = MutableStateFlow(InvitationActionState())
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val pendingChanges: Flow<Int> = owner.observe().flatMapLatest { ownerId ->
-        if (ownerId.isEmpty()) flowOf(0) else syncRepository.observePendingCount(ownerId)
+        if (ownerId.isEmpty()) {
+            flowOf(0)
+        } else {
+            combine(
+                syncRepository.observePendingCount(ownerId),
+                groupSyncRepository.observePendingChildrenCount(ownerId)
+            ) { personalAndGroups, groupContent -> personalAndGroups + groupContent }
+        }
     }
 
-    val uiState: StateFlow<HomeUiState> = combine(
+    /** Invitaciones a grupos compartidos dirigidas al correo del usuario actual. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val invitations: Flow<List<GroupInvitation>> = owner.observe().flatMapLatest { ownerId ->
+        if (ownerId.isEmpty()) {
+            flowOf(emptyList())
+        } else {
+            sharingRepository.observeMyInvitations().catch { emit(emptyList()) }
+        }
+    }
+
+    private val baseState: Flow<HomeUiState> = combine(
         repository.observeFinances(),
         financeCreationState,
         groupCreationState,
@@ -67,6 +93,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             pendingChanges = pending
         )
     }
+
+    val uiState: StateFlow<HomeUiState> = combine(
+        baseState,
+        invitations,
+        invitationAction
+    ) { state, pendingInvitations, action ->
+        state.copy(
+            invitations = pendingInvitations,
+            invitationBusyId = action.busyId,
+            invitationError = action.errorMessage
+        )
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     /** Pull-to-refresh: fuerza la subida de pendientes y avisa si no hay conexión. */
@@ -79,6 +117,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             val synced = try {
                 withTimeoutOrNull(REFRESH_TIMEOUT_MS) {
                     syncRepository.pushPending(ownerId)
+                    groupSyncRepository.pushPending(ownerId)
                     true
                 } ?: false
             } catch (e: CancellationException) {
@@ -175,6 +214,36 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun acceptInvitation(invitation: GroupInvitation) =
+        respondToInvitation(invitation) { sharingRepository.accept(it) }
+
+    fun declineInvitation(invitation: GroupInvitation) =
+        respondToInvitation(invitation) { sharingRepository.decline(it) }
+
+    fun clearInvitationError() {
+        invitationAction.update { it.copy(errorMessage = null) }
+    }
+
+    private fun respondToInvitation(
+        invitation: GroupInvitation,
+        action: suspend (GroupInvitation) -> Result<Unit>
+    ) {
+        if (invitationAction.value.busyId != null) return
+        invitationAction.value = InvitationActionState(busyId = invitation.id)
+
+        viewModelScope.launch {
+            val result = action(invitation)
+            // Si va bien, la invitación deja de estar PENDING y desaparece de la lista sola.
+            invitationAction.value = InvitationActionState(
+                errorMessage = if (result.isFailure) {
+                    getApplication<Application>().getString(R.string.group_invitation_error)
+                } else {
+                    null
+                }
+            )
+        }
+    }
+
     private companion object {
         const val REFRESH_TIMEOUT_MS = 10_000L
     }
@@ -195,4 +264,9 @@ private data class GroupCreationState(
 private data class RefreshState(
     val isRefreshing: Boolean = false,
     val failed: Boolean = false
+)
+
+private data class InvitationActionState(
+    val busyId: String? = null,
+    val errorMessage: String? = null
 )
