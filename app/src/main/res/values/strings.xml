@@ -277,10 +277,32 @@
     <string name="settings_reset_undo">Deshacer</string>
     <string name="settings_reset_already_default">Las preferencias ya tienen sus valores por defecto.</string>
 
+    <!-- Compartir grupos por correo -->
+    <string name="group_invite_action">Invitar por correo</string>
+    <string name="group_invite_title">Invitar al grupo</string>
+    <string name="group_invite_message">Introduce el correo con el que la otra persona se registró en PocketSplit. Verá la invitación al abrir la app.</string>
+    <string name="group_invite_email_label">Correo electrónico</string>
+    <string name="group_invite_send">Invitar</string>
+    <string name="group_invite_sent">Invitación enviada a %1$s.</string>
+    <string name="group_invite_invalid_email">Introduce un correo electrónico válido.</string>
+    <string name="group_invite_self">No puedes invitarte a ti mismo.</string>
+    <string name="group_invite_not_logged_in">Inicia sesión para compartir el grupo.</string>
+    <string name="group_invite_not_found">No se encontró el grupo.</string>
+    <string name="group_invite_not_synced">El grupo aún se está sincronizando. Inténtalo de nuevo en unos segundos.</string>
+    <string name="group_invite_error">No se pudo enviar la invitación. Comprueba tu conexión.</string>
+    <string name="group_members_count">Compartido con %1$d personas</string>
+    <string name="group_participant_linked">Cuenta vinculada</string>
+    <string name="group_identity_title">¿Quién eres en este grupo?</string>
+    <string name="group_identity_message">Elige tu nombre para que tus gastos se asocien a tu cuenta.</string>
+    <string name="group_identity_new">No estoy en la lista</string>
+    <string name="group_identity_later">Más tarde</string>
+    <string name="group_identity_error">No se pudo guardar tu elección.</string>
+
     <!-- Sincronización -->
     <plurals name="sync_pending_changes">
         <item quantity="one">%d cambio pendiente de sincronizar</item>
         <item quantity="other">%d cambios pendientes de sincronizar</item>
     </plurals>
     <string name="sync_refresh_failed">Sin conexión con el servidor. Se sincronizará automáticamente al reconectar.</string>
+
 </resources>

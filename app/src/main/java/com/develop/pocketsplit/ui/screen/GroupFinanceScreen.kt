@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PersonAdd
@@ -62,6 +63,7 @@ import com.develop.pocketsplit.ui.components.AddGroupParticipantDialog
 import com.develop.pocketsplit.ui.components.ConfirmDeleteDialog
 import com.develop.pocketsplit.ui.components.GroupExpenseDialog
 import com.develop.pocketsplit.ui.components.GroupSettlementDialog
+import com.develop.pocketsplit.ui.components.InviteMemberDialog
 import com.develop.pocketsplit.ui.viewmodel.GroupFinanceViewModel
 import com.develop.pocketsplit.util.EuroCurrencyFormatter
 
@@ -85,11 +87,21 @@ fun GroupFinanceScreen(
     var settlementToVoid by remember { mutableStateOf<Settlement?>(null) }
     var groupMenuExpanded by remember { mutableStateOf(false) }
     var showDeleteGroupConfirmation by rememberSaveable { mutableStateOf(false) }
+    var showInviteDialog by rememberSaveable { mutableStateOf(false) }
+    var identityDismissed by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.shouldDismissAddDialog) {
         if (state.shouldDismissAddDialog) {
             showAddDialog = false
             viewModel.consumeAddParticipantSuccess()
+        }
+    }
+    LaunchedEffect(state.sharing.shouldDismissInvite) {
+        if (state.sharing.shouldDismissInvite) {
+            // Se vuelve a la lista de participantes, donde se muestra "Invitación enviada".
+            showInviteDialog = false
+            showParticipantManagement = true
+            viewModel.consumeInviteDismiss()
         }
     }
     LaunchedEffect(state.expenseEditor.shouldDismiss) {
@@ -209,6 +221,16 @@ fun GroupFinanceScreen(
                         text = stringResource(R.string.group_shared_label),
                         style = MaterialTheme.typography.titleMedium
                     )
+                    if (state.isShared) {
+                        Text(
+                            text = stringResource(
+                                R.string.group_members_count,
+                                state.finance?.memberCount ?: 1
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(16.dp))
@@ -517,8 +539,9 @@ fun GroupFinanceScreen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val participantFeedback =
-                        state.participantErrorMessage ?: state.participantMessage
+                    val participantFeedback = state.participantErrorMessage
+                        ?: state.participantMessage
+                        ?: state.sharing.inviteMessage
                     if (participantFeedback != null) {
                         Text(
                             text = participantFeedback,
@@ -528,6 +551,22 @@ fun GroupFinanceScreen(
                                 MaterialTheme.colorScheme.primary
                             }
                         )
+                    }
+                    TextButton(
+                        onClick = {
+                            showParticipantManagement = false
+                            viewModel.clearInviteFeedback()
+                            showInviteDialog = true
+                        },
+                        enabled = !state.isSavingParticipant
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Email,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.group_invite_action))
                     }
                     if (state.participants.isEmpty()) {
                         Text(
@@ -577,6 +616,64 @@ fun GroupFinanceScreen(
             },
             onInputChanged = viewModel::clearParticipantFeedback,
             onConfirm = viewModel::addParticipant
+        )
+    }
+
+    if (showInviteDialog) {
+        InviteMemberDialog(
+            isSending = state.sharing.isInviting,
+            submissionError = state.sharing.inviteError,
+            onDismiss = {
+                showInviteDialog = false
+                viewModel.resetInvite()
+            },
+            onInputChanged = viewModel::clearInviteFeedback,
+            onConfirm = viewModel::inviteByEmail
+        )
+    }
+
+    // Tras unirse a un grupo compartido: "¿quién eres?" para asociar los gastos a la cuenta.
+    if (state.needsIdentity && !identityDismissed) {
+        AlertDialog(
+            onDismissRequest = { identityDismissed = true },
+            title = { Text(stringResource(R.string.group_identity_title)) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(stringResource(R.string.group_identity_message))
+                    state.sharing.identityError?.let { message ->
+                        Text(text = message, color = MaterialTheme.colorScheme.error)
+                    }
+                    state.participants
+                        .filter { it.isActive && it.linkedUid == null }
+                        .forEach { participant ->
+                            TextButton(
+                                onClick = { viewModel.linkMeToParticipant(participant.id) },
+                                enabled = !state.sharing.isLinkingIdentity,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(participant.name)
+                            }
+                        }
+                    TextButton(
+                        onClick = viewModel::joinAsNewParticipant,
+                        enabled = !state.sharing.isLinkingIdentity,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.group_identity_new))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { identityDismissed = true }) {
+                    Text(stringResource(R.string.group_identity_later))
+                }
+            }
         )
     }
 
@@ -933,14 +1030,19 @@ private fun ParticipantRow(
                     text = participant.name,
                     style = MaterialTheme.typography.bodyLarge
                 )
+                val statusText = stringResource(
+                    if (participant.isActive) {
+                        R.string.group_participant_active
+                    } else {
+                        R.string.group_participant_inactive
+                    }
+                )
                 Text(
-                    text = stringResource(
-                        if (participant.isActive) {
-                            R.string.group_participant_active
-                        } else {
-                            R.string.group_participant_inactive
-                        }
-                    ),
+                    text = if (participant.linkedUid != null) {
+                        "$statusText · ${stringResource(R.string.group_participant_linked)}"
+                    } else {
+                        statusText
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

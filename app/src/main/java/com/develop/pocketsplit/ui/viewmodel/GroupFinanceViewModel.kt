@@ -15,10 +15,14 @@ import com.develop.pocketsplit.data.repository.EditExpenseResult
 import com.develop.pocketsplit.data.repository.FinanceRepository
 import com.develop.pocketsplit.data.repository.GroupRepository
 import com.develop.pocketsplit.data.repository.GroupOverviewResult
+import com.develop.pocketsplit.data.repository.GroupSharingRepository
+import com.develop.pocketsplit.data.repository.InviteResult
 import com.develop.pocketsplit.data.repository.LoadExpenseForEditResult
 import com.develop.pocketsplit.data.repository.RecordSettlementResult
 import com.develop.pocketsplit.data.repository.RemoveParticipantResult
 import com.develop.pocketsplit.data.repository.VoidSettlementResult
+import com.develop.pocketsplit.data.sync.FirebaseOwnerProvider
+import com.develop.pocketsplit.data.sync.SyncScheduler
 import com.develop.pocketsplit.domain.BalanceCalculationError
 import com.develop.pocketsplit.domain.GroupExpenseFormBuilder
 import com.develop.pocketsplit.domain.GroupExpenseFormData
@@ -45,6 +49,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class GroupFinanceViewModel(
@@ -54,8 +60,11 @@ class GroupFinanceViewModel(
 
     private val groupId: String = checkNotNull(savedStateHandle[Routes.FINANCE_ID_ARG])
     private val database = PocketSplitDatabase.getInstance(application)
+    private val syncTrigger = SyncScheduler.trigger(application)
+    private val owner = FirebaseOwnerProvider()
     private val financeRepository = FinanceRepository(database)
-    private val groupRepository = GroupRepository(database)
+    private val groupRepository = GroupRepository(database, owner, syncTrigger)
+    private val sharingRepository = GroupSharingRepository(database, syncTrigger = syncTrigger)
 
     private val participantSnapshot: Flow<ParticipantSnapshot> =
         groupRepository.observeParticipants(groupId)
@@ -184,6 +193,7 @@ class GroupFinanceViewModel(
     private val settlementEditor = MutableStateFlow(GroupSettlementEditorUiState())
     private val settlementFeedback = MutableStateFlow(GroupSettlementFeedbackState())
     private val groupDeletion = MutableStateFlow(GroupDeletionUiState())
+    private val sharingState = MutableStateFlow(GroupSharingUiState())
 
     private val baseUiState = combine(
         groupDataState,
@@ -212,12 +222,15 @@ class GroupFinanceViewModel(
         baseUiState,
         settlementEditor,
         settlementFeedback,
-        groupDeletion
-    ) { state, editor, feedback, deletion ->
+        groupDeletion,
+        sharingState
+    ) { state, editor, feedback, deletion, sharing ->
         state.copy(
             settlementEditor = editor,
             settlementFeedback = feedback,
-            groupDeletion = deletion
+            groupDeletion = deletion,
+            sharing = sharing,
+            currentUid = owner.current()
         )
     }.stateIn(
         viewModelScope,
@@ -643,6 +656,116 @@ class GroupFinanceViewModel(
         }
     }
 
+    // ------------------------------------------------- compartir el grupo
+
+    /** Invita por correo a otro usuario registrado. El resultado se refleja en [sharingState]. */
+    fun inviteByEmail(email: String) {
+        if (sharingState.value.isInviting) return
+        sharingState.update {
+            it.copy(isInviting = true, inviteError = null, inviteMessage = null)
+        }
+
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val result = sharingRepository.inviteByEmail(groupId, email)
+            sharingState.update { current ->
+                when (result) {
+                    InviteResult.Sent -> current.copy(
+                        isInviting = false,
+                        inviteMessage = app.getString(
+                            R.string.group_invite_sent,
+                            email.trim().lowercase()
+                        ),
+                        shouldDismissInvite = true
+                    )
+
+                    else -> current.copy(
+                        isInviting = false,
+                        inviteError = app.getString(
+                            when (result) {
+                                InviteResult.InvalidEmail -> R.string.group_invite_invalid_email
+                                InviteResult.SelfInvite -> R.string.group_invite_self
+                                InviteResult.NotLoggedIn -> R.string.group_invite_not_logged_in
+                                InviteResult.GroupNotFound -> R.string.group_invite_not_found
+                                InviteResult.GroupNotSynced -> R.string.group_invite_not_synced
+                                else -> R.string.group_invite_error
+                            }
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearInviteFeedback() {
+        if (!sharingState.value.isInviting) {
+            sharingState.update { it.copy(inviteError = null, inviteMessage = null) }
+        }
+    }
+
+    fun consumeInviteDismiss() {
+        sharingState.update { it.copy(shouldDismissInvite = false) }
+    }
+
+    fun resetInvite() {
+        if (!sharingState.value.isInviting) {
+            sharingState.update {
+                it.copy(inviteError = null, inviteMessage = null, shouldDismissInvite = false)
+            }
+        }
+    }
+
+    /** "Yo soy este participante": vincula mi cuenta a uno de los participantes del grupo. */
+    fun linkMeToParticipant(participantId: String) {
+        if (sharingState.value.isLinkingIdentity) return
+        sharingState.update { it.copy(isLinkingIdentity = true, identityError = null) }
+
+        viewModelScope.launch {
+            val error = try {
+                sharingRepository.linkMeToParticipant(groupId, participantId)
+                null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: SQLiteException) {
+                getApplication<Application>().getString(R.string.group_identity_error)
+            }
+            sharingState.update { it.copy(isLinkingIdentity = false, identityError = error) }
+        }
+    }
+
+    /** "No estoy en la lista": se crea un participante con mi nombre y se vincula a mi cuenta. */
+    fun joinAsNewParticipant() {
+        if (sharingState.value.isLinkingIdentity) return
+        sharingState.update { it.copy(isLinkingIdentity = true, identityError = null) }
+
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val error = try {
+                when (
+                    val result = groupRepository.addParticipant(
+                        groupId,
+                        sharingRepository.myDisplayName()
+                    )
+                ) {
+                    is AddParticipantResult.Added -> {
+                        sharingRepository.linkMeToParticipant(groupId, result.participant.id)
+                        null
+                    }
+
+                    AddParticipantResult.DuplicateParticipant ->
+                        app.getString(R.string.group_participant_duplicate)
+
+                    else -> app.getString(R.string.group_identity_error)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: SQLiteException) {
+                app.getString(R.string.group_identity_error)
+            }
+            sharingState.update { it.copy(isLinkingIdentity = false, identityError = error) }
+        }
+    }
+
     private fun expenseFormErrorMessage(error: GroupExpenseFormError): String {
         val messageId = when (error) {
             GroupExpenseFormError.INVALID_GROUP ->
@@ -735,8 +858,21 @@ data class GroupFinanceUiState(
     val expenseFeedback: GroupExpenseFeedbackState = GroupExpenseFeedbackState(),
     val settlementEditor: GroupSettlementEditorUiState = GroupSettlementEditorUiState(),
     val settlementFeedback: GroupSettlementFeedbackState = GroupSettlementFeedbackState(),
-    val groupDeletion: GroupDeletionUiState = GroupDeletionUiState()
-)
+    val groupDeletion: GroupDeletionUiState = GroupDeletionUiState(),
+    val sharing: GroupSharingUiState = GroupSharingUiState(),
+    /** uid de la cuenta actual ("" = sin sesión). */
+    val currentUid: String = ""
+) {
+    /** El grupo tiene más de un miembro con cuenta. */
+    val isShared: Boolean get() = (finance?.memberCount ?: 1) > 1
+
+    /** Grupo compartido en el que la cuenta actual aún no ha dicho quién es. */
+    val needsIdentity: Boolean
+        get() = isShared &&
+                currentUid.isNotEmpty() &&
+                participants.isNotEmpty() &&
+                participants.none { it.linkedUid == currentUid }
+}
 
 data class GroupExpenseEditorUiState(
     val isOpen: Boolean = false,
@@ -776,6 +912,15 @@ data class GroupSettlementFeedbackState(
 data class GroupDeletionUiState(
     val isDeleting: Boolean = false,
     val errorMessage: String? = null
+)
+
+data class GroupSharingUiState(
+    val isInviting: Boolean = false,
+    val inviteError: String? = null,
+    val inviteMessage: String? = null,
+    val shouldDismissInvite: Boolean = false,
+    val isLinkingIdentity: Boolean = false,
+    val identityError: String? = null
 )
 
 private data class ParticipantSnapshot(
