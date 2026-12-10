@@ -289,28 +289,34 @@ class GroupRemoteDataSource(
         )
     }
 
-    private fun DocumentSnapshot.toSettlement(groupId: String): Settlement? =
-        Settlement(
+    private fun DocumentSnapshot.toSettlement(groupId: String): Settlement? {
+        val fromParticipantId = getString("fromParticipantId") ?: return null
+        val toParticipantId = getString("toParticipantId") ?: return null
+        val amountCents = getLong("amountCents") ?: return null
+        return Settlement(
             id = id,
             financeId = groupId,
-            fromParticipantId = getString("fromParticipantId") ?: return null,
-            toParticipantId = getString("toParticipantId") ?: return null,
-            amountCents = getLong("amountCents") ?: return null,
+            fromParticipantId = fromParticipantId,
+            toParticipantId = toParticipantId,
+            amountCents = amountCents,
             createdAt = getLong("createdAt") ?: 0L,
             voidedAt = getLong("voidedAt"),
             updatedAt = getLong("updatedAt") ?: 0L,
             syncState = SyncState.SYNCED
         )
+    }
 
-    private fun DocumentSnapshot.toInvitation(): GroupInvitation? =
-        GroupInvitation(
+    private fun DocumentSnapshot.toInvitation(): GroupInvitation? {
+        val groupId = getString("groupId") ?: return null
+        return GroupInvitation(
             id = id,
-            groupId = getString("groupId") ?: return null,
+            groupId = groupId,
             groupName = getString("groupName").orEmpty(),
             invitedEmail = getString("invitedEmail").orEmpty(),
             invitedBy = getString("invitedBy").orEmpty(),
             inviterName = getString("inviterName").orEmpty()
         )
+    }
 
     private companion object {
         const val PARTICIPANTS = "participants"
