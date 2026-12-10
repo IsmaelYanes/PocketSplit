@@ -27,6 +27,7 @@
     <string name="finance_invalid_data">Revisa los datos de la cuenta.</string>
     <string name="finance_create_error">No se pudo guardar la cuenta. Inténtalo de nuevo.</string>
     <string name="group_create_title">Crear grupo compartido</string>
+    <string name="group_create_guest_error">Debes iniciar sesión para crear un grupo compartido.</string>
     <string name="group_name_label">Nombre del grupo</string>
     <string name="group_name_required">Introduce un nombre para el grupo.</string>
     <string name="group_participant_label">Participante %1$d</string>

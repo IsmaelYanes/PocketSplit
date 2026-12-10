@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -72,6 +73,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private val isLoggedIn: Flow<Boolean> = owner.observe().map { it.isNotEmpty() }
+
     private val baseState: Flow<HomeUiState> = combine(
         repository.observeFinances(),
         financeCreationState,
@@ -97,12 +100,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<HomeUiState> = combine(
         baseState,
         invitations,
-        invitationAction
-    ) { state, pendingInvitations, action ->
+        invitationAction,
+        isLoggedIn
+    ) { state, pendingInvitations, action, loggedIn ->
         state.copy(
             invitations = pendingInvitations,
             invitationBusyId = action.busyId,
-            invitationError = action.errorMessage
+            invitationError = action.errorMessage,
+            isLoggedIn = loggedIn
         )
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
@@ -199,6 +204,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     GroupCreationState(
                         errorMessage = getApplication<Application>().getString(
                             R.string.group_participants_too_few
+                        )
+                    )
+
+                CreateGroupResult.NotLoggedIn ->
+                    GroupCreationState(
+                        errorMessage = getApplication<Application>().getString(
+                            R.string.group_create_guest_error
                         )
                     )
 

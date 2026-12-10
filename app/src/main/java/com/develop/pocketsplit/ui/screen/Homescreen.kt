@@ -94,6 +94,7 @@ fun HomeScreen(
 
     if (showAddOptions) {
         AddFinanceChoiceDialog(
+            isLoggedIn = state.isLoggedIn,
             onDismiss = { showAddOptions = false },
             onCreatePersonal = {
                 showAddOptions = false
@@ -137,6 +138,7 @@ fun HomeScreen(
 
 @Composable
 private fun AddFinanceChoiceDialog(
+    isLoggedIn: Boolean,
     onDismiss: () -> Unit,
     onCreatePersonal: () -> Unit,
     onCreateGroup: () -> Unit
@@ -145,13 +147,26 @@ private fun AddFinanceChoiceDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.home_add_choice_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(stringResource(R.string.home_add_choice_message))
                 TextButton(onClick = onCreatePersonal) {
                     Text(stringResource(R.string.home_add_personal))
                 }
-                TextButton(onClick = onCreateGroup) {
+                TextButton(
+                    onClick = onCreateGroup,
+                    enabled = isLoggedIn
+                ) {
                     Text(stringResource(R.string.home_add_group))
+                }
+                if (!isLoggedIn) {
+                    Text(
+                        text = stringResource(R.string.group_create_guest_error),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         },

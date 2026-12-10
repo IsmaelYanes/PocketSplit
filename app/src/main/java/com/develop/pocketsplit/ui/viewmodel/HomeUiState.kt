@@ -20,5 +20,6 @@ data class HomeUiState(
     val invitations: List<GroupInvitation> = emptyList(),
     /** Invitación que se está aceptando o rechazando ahora mismo. */
     val invitationBusyId: String? = null,
-    val invitationError: String? = null
+    val invitationError: String? = null,
+    val isLoggedIn: Boolean = false
 )

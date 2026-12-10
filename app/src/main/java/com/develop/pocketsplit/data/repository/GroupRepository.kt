@@ -39,6 +39,7 @@ sealed interface CreateGroupResult {
     object InvalidName : CreateGroupResult
     object DuplicateParticipant : CreateGroupResult
     object TooFewParticipants : CreateGroupResult
+    object NotLoggedIn : CreateGroupResult
     data class StorageError(val cause: SQLiteException) : CreateGroupResult
 }
 
@@ -158,6 +159,7 @@ class GroupRepository(
         if (names.size < 2) return CreateGroupResult.TooFewParticipants
 
         val me = owner.current()
+        if (me.isEmpty()) return CreateGroupResult.NotLoggedIn
         val finance = Finance(
             name = trimmedName,
             isGroup = true,
