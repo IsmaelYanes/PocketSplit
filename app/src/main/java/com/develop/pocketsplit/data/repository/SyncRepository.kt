@@ -43,7 +43,7 @@ class SyncRepository(
      */
     suspend fun pushPending(ownerId: String) {
         repeat(MAX_PASSES) {
-            val finances = financeDao.getPending(ownerId)
+            val finances = financeDao.getPending(ownerId).filterNot { it.isGroup }
             val transactions = transactionDao.getPending(ownerId)
             if (finances.isEmpty() && transactions.isEmpty()) return
 
@@ -98,9 +98,11 @@ class SyncRepository(
         transactions: RemoteSnapshot<FinanceTransaction>
     ) {
         database.withTransaction {
-            val local = financeDao.getAllByOwner(ownerId).associateBy { it.id }
+            val local = financeDao.getAllByOwner(ownerId)
+                .filterNot { it.isGroup }
+                .associateBy { it.id }
 
-            finances.items.forEach { incoming ->
+            finances.items.filterNot { it.isGroup }.forEach { incoming ->
                 val current = local[incoming.id]
                 val shouldApply = current == null ||
                         (current.syncState == SyncState.SYNCED && incoming.updatedAt > current.updatedAt)
@@ -108,7 +110,7 @@ class SyncRepository(
             }
 
             if (finances.isAuthoritative) {
-                val remoteIds = finances.items.mapTo(HashSet()) { it.id }
+                val remoteIds = finances.items.filterNot { it.isGroup }.mapTo(HashSet()) { it.id }
                 local.values
                     .filter { it.syncState == SyncState.SYNCED && it.id !in remoteIds }
                     .map { it.id }
