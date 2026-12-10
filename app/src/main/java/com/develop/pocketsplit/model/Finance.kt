@@ -18,5 +18,9 @@ data class Finance(
     val updatedAt: Long = System.currentTimeMillis(),
     val syncState: SyncState = SyncState.PENDING,
     /** Borrado lógico: se conserva hasta confirmar el borrado en Firestore. */
-    val deleted: Boolean = false
+    val deleted: Boolean = false,
+    /** uid del propietario real de un grupo compartido en la nube ("" = el propio usuario). */
+    @ColumnInfo(defaultValue = "''") val groupOwnerId: String = "",
+    /** Nº de miembros del grupo; > 1 indica que está compartido. */
+    @ColumnInfo(defaultValue = "1") val memberCount: Int = 1
 )

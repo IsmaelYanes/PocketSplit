@@ -1,5 +1,6 @@
 package com.develop.pocketsplit.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -39,5 +40,7 @@ data class Settlement(
     val toParticipantId: String,
     val amountCents: Long,
     val createdAt: Long = System.currentTimeMillis(),
-    val voidedAt: Long? = null
+    val voidedAt: Long? = null,
+    @ColumnInfo(defaultValue = "0") val updatedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "'PENDING'") val syncState: SyncState = SyncState.PENDING
 )
