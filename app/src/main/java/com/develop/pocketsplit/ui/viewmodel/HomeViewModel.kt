@@ -162,13 +162,21 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun createGroup(name: String, participantNames: List<String>) {
+    fun createGroup(
+        name: String,
+        participantNames: List<String>,
+        creatorParticipantIndex: Int = 0
+    ) {
         if (groupCreationState.value.isCreating) return
         groupCreationState.value = GroupCreationState(isCreating = true)
 
         viewModelScope.launch {
             groupCreationState.value = when (
-                val result = groupRepository.createGroup(name, participantNames)
+                val result = groupRepository.createGroup(
+                    name,
+                    participantNames,
+                    creatorParticipantIndex
+                )
             ) {
                 is CreateGroupResult.Created ->
                     GroupCreationState(succeeded = true)

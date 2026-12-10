@@ -30,6 +30,9 @@
     <string name="group_name_label">Nombre del grupo</string>
     <string name="group_name_required">Introduce un nombre para el grupo.</string>
     <string name="group_participant_label">Participante %1$d</string>
+    <string name="group_creator_select_me">Indica cuál de los participantes eres tú:</string>
+    <string name="group_participant_me">Yo</string>
+    <string name="group_participant_me_linked">Tu cuenta</string>
     <string name="group_participant_required">Introduce un nombre para cada participante.</string>
     <string name="group_participant_add">Añadir participante</string>
     <string name="group_participant_remove">Eliminar participante %1$d</string>

@@ -36,3 +36,16 @@ data class GroupParticipant(
     /** Borrado lógico: se conserva hasta confirmar el borrado en Firestore. */
     @ColumnInfo(defaultValue = "0") val deleted: Boolean = false
 )
+
+/**
+ * Nombre para mostrar del participante. Si corresponde a la cuenta actual ([currentUid]),
+ * se le añade la aclaración "(Yo)" para evitar confusiones.
+ */
+fun GroupParticipant.displayName(currentUid: String = ""): String {
+    val isMe = linkedUid != null && currentUid.isNotEmpty() && linkedUid == currentUid
+    return if (isMe) {
+        if (isActive) "$name (Yo)" else "$name (Yo, inactivo)"
+    } else {
+        if (isActive) name else "$name (inactivo)"
+    }
+}

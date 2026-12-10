@@ -128,7 +128,9 @@ fun HomeScreen(
             isSaving = state.isCreatingGroup,
             submissionError = state.groupCreationError,
             onInputChanged = viewModel::clearGroupCreationError,
-            onConfirm = viewModel::createGroup
+            onConfirm = { name, participantNames, creatorIndex ->
+                viewModel.createGroup(name, participantNames, creatorIndex)
+            }
         )
     }
 }

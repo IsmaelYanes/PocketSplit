@@ -140,7 +140,11 @@ class GroupRepository(
     fun observeExpenses(groupId: String): Flow<List<SharedExpense>> =
         expenseDao.observeByFinanceId(groupId)
 
-    suspend fun createGroup(name: String, participantNames: List<String>): CreateGroupResult {
+    suspend fun createGroup(
+        name: String,
+        participantNames: List<String>,
+        creatorParticipantIndex: Int = 0
+    ): CreateGroupResult {
         val trimmedName = name.trim()
         val names = participantNames.map(String::trim)
         if (trimmedName.isEmpty() || names.any(String::isEmpty)) {
@@ -163,12 +167,13 @@ class GroupRepository(
         return try {
             database.withTransaction {
                 financeDao.insert(finance)
-                names.zip(nameKeys).forEach { (participantName, key) ->
+                names.zip(nameKeys).forEachIndexed { index, (participantName, key) ->
                     participantDao.insert(
                         GroupParticipant(
                             financeId = finance.id,
                             name = participantName,
-                            nameKey = key
+                            nameKey = key,
+                            linkedUid = if (index == creatorParticipantIndex && me.isNotEmpty()) me else null
                         )
                     )
                 }

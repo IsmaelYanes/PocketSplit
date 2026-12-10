@@ -20,11 +20,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -43,10 +45,11 @@ fun AddGroupDialog(
     isSaving: Boolean,
     submissionError: String?,
     onInputChanged: () -> Unit,
-    onConfirm: (name: String, participantNames: List<String>) -> Unit
+    onConfirm: (name: String, participantNames: List<String>, creatorParticipantIndex: Int) -> Unit
 ) {
     var groupName by rememberSaveable { mutableStateOf("") }
     var participantNames by rememberSaveable { mutableStateOf(listOf("", "")) }
+    var creatorParticipantIndex by rememberSaveable { mutableIntStateOf(0) }
     var groupNameError by rememberSaveable { mutableStateOf(false) }
     var participantNameErrors by rememberSaveable { mutableStateOf(listOf(false, false)) }
     var tooFewParticipantsError by rememberSaveable { mutableStateOf(false) }
@@ -107,11 +110,24 @@ fun AddGroupDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
 
+                    Text(
+                        text = stringResource(R.string.group_creator_select_me),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+
                     participantNames.forEachIndexed { index, participantName ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
+                            RadioButton(
+                                selected = creatorParticipantIndex == index,
+                                onClick = { creatorParticipantIndex = index },
+                                enabled = !isSaving
+                            )
                             OutlinedTextField(
                                 value = participantName,
                                 onValueChange = { value ->
@@ -128,10 +144,14 @@ fun AddGroupDialog(
                                 modifier = Modifier.weight(1f),
                                 label = {
                                     Text(
-                                        stringResource(
-                                            R.string.group_participant_label,
-                                            index + 1
-                                        )
+                                        if (creatorParticipantIndex == index) {
+                                            "${stringResource(R.string.group_participant_label, index + 1)} (${stringResource(R.string.group_participant_me)})"
+                                        } else {
+                                            stringResource(
+                                                R.string.group_participant_label,
+                                                index + 1
+                                            )
+                                        }
                                     )
                                 },
                                 singleLine = true,
@@ -157,6 +177,9 @@ fun AddGroupDialog(
                                                 itemIndex, _ ->
                                             itemIndex != index
                                         }
+                                        creatorParticipantIndex = creatorParticipantIndex
+                                            .coerceAtMost(participantNames.size - 1)
+                                            .coerceAtLeast(0)
                                         tooFewParticipantsError = false
                                         onInputChanged()
                                     },
@@ -221,7 +244,9 @@ fun AddGroupDialog(
                             groupNameError = validation.groupNameMissing
                             participantNameErrors = validation.participantNameMissing
                             tooFewParticipantsError = validation.tooFewParticipants
-                            if (validation.isValid) onConfirm(groupName, participantNames)
+                            if (validation.isValid) {
+                                onConfirm(groupName, participantNames, creatorParticipantIndex)
+                            }
                         },
                         enabled = !isSaving
                     ) {
