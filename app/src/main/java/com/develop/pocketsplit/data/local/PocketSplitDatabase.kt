@@ -23,7 +23,7 @@ import com.develop.pocketsplit.model.SharedExpense
         ExpenseShare::class,
         Settlement::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 @TypeConverters(FinanceTransactionConverters::class)
@@ -220,6 +220,49 @@ abstract class PocketSplitDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "ALTER TABLE finances ADD COLUMN groupOwnerId TEXT NOT NULL DEFAULT ''"
+                )
+                database.execSQL(
+                    "ALTER TABLE finances ADD COLUMN memberCount INTEGER NOT NULL DEFAULT 1"
+                )
+
+                database.execSQL("ALTER TABLE group_participants ADD COLUMN linkedUid TEXT")
+                database.execSQL(
+                    "ALTER TABLE group_participants ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0"
+                )
+                database.execSQL(
+                    "ALTER TABLE group_participants ADD COLUMN syncState TEXT NOT NULL DEFAULT 'PENDING'"
+                )
+                database.execSQL(
+                    "ALTER TABLE group_participants ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0"
+                )
+                database.execSQL("UPDATE group_participants SET updatedAt = createdAt")
+
+                database.execSQL(
+                    "ALTER TABLE shared_expenses ADD COLUMN syncState TEXT NOT NULL DEFAULT 'PENDING'"
+                )
+                database.execSQL(
+                    "ALTER TABLE shared_expenses ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0"
+                )
+
+                database.execSQL(
+                    "ALTER TABLE settlements ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0"
+                )
+                database.execSQL(
+                    "ALTER TABLE settlements ADD COLUMN syncState TEXT NOT NULL DEFAULT 'PENDING'"
+                )
+                database.execSQL("UPDATE settlements SET updatedAt = createdAt")
+
+                // Los grupos que ya existían se suben de nuevo a la colección compartida `groups`.
+                database.execSQL(
+                    "UPDATE finances SET groupOwnerId = ownerId, syncState = 'PENDING' WHERE isGroup = 1"
+                )
+            }
+        }
+
         @Volatile private var INSTANCE: PocketSplitDatabase? = null
 
         fun getInstance(context: Context): PocketSplitDatabase =
@@ -229,7 +272,7 @@ abstract class PocketSplitDatabase : RoomDatabase() {
                     PocketSplitDatabase::class.java,
                     "pocketsplit.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { INSTANCE = it }
             }

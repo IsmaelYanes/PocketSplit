@@ -39,7 +39,8 @@ class FinanceMigrationTest {
         ).addMigrations(
             PocketSplitDatabase.MIGRATION_1_2,
             PocketSplitDatabase.MIGRATION_2_3,
-            PocketSplitDatabase.MIGRATION_3_4
+            PocketSplitDatabase.MIGRATION_3_4,
+            PocketSplitDatabase.MIGRATION_4_5
         ).build()
 
         try {
@@ -203,7 +204,10 @@ class FinanceMigrationTest {
             context,
             PocketSplitDatabase::class.java,
             databaseName
-        ).addMigrations(PocketSplitDatabase.MIGRATION_3_4).build()
+        ).addMigrations(
+            PocketSplitDatabase.MIGRATION_3_4,
+            PocketSplitDatabase.MIGRATION_4_5
+        ).build()
 
         try {
             val migrated = database.openHelper.writableDatabase
