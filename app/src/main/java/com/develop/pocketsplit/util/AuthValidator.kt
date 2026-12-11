@@ -29,6 +29,17 @@ object AuthValidator {
     fun validateLogin(email: String, password: String): AuthError? =
         validateEmail(email) ?: validateLoginPassword(password)
 
-    fun validateRegister(name: String, email: String, password: String): AuthError? =
-        validateName(name) ?: validateEmail(email) ?: validateNewPassword(password)
+    fun validateRegister(
+        name: String,
+        email: String,
+        password: String,
+        confirmPassword: String
+    ): AuthError? =
+        validateName(name)
+            ?: validateEmail(email)
+            ?: validateNewPassword(password)
+            ?: validatePasswordsMatch(password, confirmPassword)
+
+    fun validatePasswordsMatch(password: String, confirmPassword: String): AuthError? =
+        if (password == confirmPassword) null else AuthError.PASSWORDS_DONT_MATCH
 }

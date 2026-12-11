@@ -19,6 +19,7 @@ fun AuthError.messageRes(): Int = when (this) {
     AuthError.INVALID_EMAIL -> R.string.auth_error_invalid_email
     AuthError.EMPTY_PASSWORD -> R.string.auth_error_empty_password
     AuthError.WEAK_PASSWORD -> R.string.auth_error_weak_password
+    AuthError.PASSWORDS_DONT_MATCH -> R.string.auth_error_passwords_mismatch
     AuthError.INVALID_CREDENTIALS -> R.string.auth_error_invalid_credentials
     AuthError.EMAIL_IN_USE -> R.string.auth_error_email_in_use
     AuthError.NETWORK -> R.string.auth_error_network

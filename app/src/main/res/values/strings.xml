@@ -199,6 +199,7 @@
     <string name="auth_switch_to_login">¿Ya tienes cuenta? Inicia sesión</string>
     <string name="auth_forgot_password">¿Olvidaste tu contraseña?</string>
     <string name="auth_reset_sent">Te hemos enviado un correo para restablecer tu contraseña.</string>
+    <string name="auth_confirm_password">Repetir contraseña</string>
 
     <!-- Gestión de usuarios: errores -->
     <string name="auth_error_empty_name">Introduce tu nombre.</string>
@@ -212,6 +213,7 @@
     <string name="auth_error_recent_login">Por seguridad, vuelve a iniciar sesión para hacer este cambio.</string>
     <string name="auth_error_not_logged_in">No hay ninguna sesión iniciada.</string>
     <string name="auth_error_unknown">Ha ocurrido un error inesperado. Inténtalo de nuevo.</string>
+    <string name="auth_error_passwords_mismatch">Las contraseñas no coinciden.</string>
 
     <!-- Ajustes -->
     <string name="settings_account">Cuenta</string>
