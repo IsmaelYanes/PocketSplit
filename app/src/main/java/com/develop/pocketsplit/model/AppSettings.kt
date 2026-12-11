@@ -22,7 +22,7 @@ enum class TextScale(val factor: Float) {
 /** Preferencias de apariencia y accesibilidad de la app. */
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val dynamicColor: Boolean = true,
+    val dynamicColor: Boolean = false,
     val highContrast: Boolean = false,
     val textScale: TextScale = TextScale.NORMAL,
     val reduceMotion: Boolean = false
