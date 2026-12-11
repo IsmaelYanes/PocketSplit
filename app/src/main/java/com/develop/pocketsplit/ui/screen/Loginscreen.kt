@@ -25,6 +25,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
@@ -32,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.develop.pocketsplit.R
+import com.develop.pocketsplit.model.AuthError
 import com.develop.pocketsplit.ui.theme.PocketSplitTheme
 import com.develop.pocketsplit.ui.viewmodel.AuthUiState
 import com.develop.pocketsplit.ui.viewmodel.AuthViewModel
@@ -50,8 +53,8 @@ fun LoginScreen(
     LoginContent(
         state = state,
         modifier = modifier,
-        onSubmit = { isRegister, name, email, password ->
-            if (isRegister) viewModel.register(name, email, password, onContinue)
+        onSubmit = { isRegister, name, email, password, confirmPassword ->
+            if (isRegister) viewModel.register(name, email, password, confirmPassword, onContinue)
             else viewModel.login(email, password, onContinue)
         },
         onForgotPassword = viewModel::sendPasswordReset,
@@ -68,7 +71,7 @@ fun LoginScreen(
 fun LoginContent(
     state: AuthUiState,
     modifier: Modifier = Modifier,
-    onSubmit: (isRegister: Boolean, name: String, email: String, password: String) -> Unit = { _, _, _, _ -> },
+    onSubmit: (isRegister: Boolean, name: String, email: String, password: String, confirmPassword: String) -> Unit = { _, _, _, _, _ -> },
     onForgotPassword: (email: String) -> Unit = {},
     onInputChanged: () -> Unit = {},
     onContinueAsGuest: () -> Unit = {}
@@ -78,6 +81,7 @@ fun LoginContent(
     var email by rememberSaveable { mutableStateOf("") }
     // La contraseña no se guarda en el estado persistente de la instancia.
     var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") } // tampoco se persiste
 
     Column(
         modifier = modifier
@@ -101,6 +105,10 @@ fun LoginContent(
                 label = { Text(stringResource(R.string.auth_name)) },
                 singleLine = true,
                 enabled = !state.isLoading,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Next
+                ),
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -111,20 +119,46 @@ fun LoginContent(
             label = { Text(stringResource(R.string.login_email)) },
             singleLine = true,
             enabled = !state.isLoading,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Email,
+                imeAction = ImeAction.Next
+            ),
             modifier = Modifier.fillMaxWidth()
         )
 
-        OutlinedTextField(
-            value = password,
-            onValueChange = { password = it; onInputChanged() },
-            label = { Text(stringResource(R.string.login_password)) },
-            singleLine = true,
-            enabled = !state.isLoading,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier.fillMaxWidth()
-        )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it; onInputChanged() },
+                label = { Text(stringResource(R.string.login_password)) },
+                singleLine = true,
+                enabled = !state.isLoading,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password,
+                    imeAction = if (isRegister) ImeAction.Next else ImeAction.Done
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+        }
+
+        if (isRegister) {
+            OutlinedTextField(
+                value = confirmPassword,
+                onValueChange = { confirmPassword = it; onInputChanged() },
+                label = { Text(stringResource(R.string.auth_confirm_password)) },
+                singleLine = true,
+                enabled = !state.isLoading,
+                isError = state.error == AuthError.PASSWORDS_DONT_MATCH,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Done
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
         state.error?.let {
             Text(
@@ -144,7 +178,7 @@ fun LoginContent(
         }
 
         Button(
-            onClick = { onSubmit(isRegister, name, email, password) },
+            onClick = { onSubmit(isRegister, name, email, password, confirmPassword) },
             enabled = !state.isLoading,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -173,7 +207,7 @@ fun LoginContent(
         }
 
         TextButton(
-            onClick = { isRegister = !isRegister; onInputChanged() },
+            onClick = { isRegister = !isRegister; confirmPassword = ""; onInputChanged() },
             enabled = !state.isLoading
         ) {
             Text(

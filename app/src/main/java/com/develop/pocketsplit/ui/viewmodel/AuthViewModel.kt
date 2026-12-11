@@ -53,10 +53,17 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         run(onAccountReady(onSuccess)) { repository.login(cleanEmail, password) }
     }
 
-    fun register(name: String, email: String, password: String, onSuccess: () -> Unit) {
+    fun register(
+        name: String,
+        email: String,
+        password: String,
+        confirmPassword: String,
+        onSuccess: () -> Unit
+    ) {
         val cleanName = name.trim()
         val cleanEmail = email.trim()
-        AuthValidator.validateRegister(cleanName, cleanEmail, password)?.let { return fail(it) }
+        AuthValidator.validateRegister(cleanName, cleanEmail, password, confirmPassword)
+            ?.let { return fail(it) }
         run(onAccountReady(onSuccess)) { repository.register(cleanName, cleanEmail, password) }
     }
 
