@@ -4,6 +4,7 @@ import android.util.Patterns
 import androidx.room.withTransaction
 import com.develop.pocketsplit.data.local.PocketSplitDatabase
 import com.develop.pocketsplit.data.remote.GroupRemoteDataSource
+import com.develop.pocketsplit.data.remote.UserDirectoryDataSource
 import com.develop.pocketsplit.data.sync.SyncTrigger
 import com.develop.pocketsplit.model.GroupInvitation
 import com.develop.pocketsplit.model.SyncState
@@ -19,6 +20,9 @@ sealed interface InviteResult {
     object NotLoggedIn : InviteResult
     object GroupNotFound : InviteResult
 
+    /** El correo no pertenece a ningún usuario registrado en PocketSplit. */
+    object UserNotRegistered : InviteResult
+
     /** El grupo aún no está en la nube: hay que esperar a que se sincronice. */
     object GroupNotSynced : InviteResult
     data class Failure(val cause: Exception) : InviteResult
@@ -32,6 +36,7 @@ sealed interface InviteResult {
 class GroupSharingRepository(
     private val database: PocketSplitDatabase,
     private val remote: GroupRemoteDataSource = GroupRemoteDataSource(),
+    private val userDirectory: UserDirectoryDataSource = UserDirectoryDataSource(),
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
     private val syncTrigger: SyncTrigger = SyncTrigger.None
 ) {
@@ -57,8 +62,13 @@ class GroupSharingRepository(
         if (group.syncState != SyncState.SYNCED) return InviteResult.GroupNotSynced
 
         return try {
-            remote.invite(group, me.uid, myDisplayName(), normalized)
-            InviteResult.Sent
+            // Solo se puede invitar a quien ya tiene cuenta en PocketSplit.
+            if (userDirectory.isRegistered(normalized)) {
+                remote.invite(group, me.uid, myDisplayName(), normalized)
+                InviteResult.Sent
+            } else {
+                InviteResult.UserNotRegistered
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

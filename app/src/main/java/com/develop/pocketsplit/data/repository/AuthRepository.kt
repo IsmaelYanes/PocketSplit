@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Locale
 
 /**
  * Gestión de usuarios con Firebase.
@@ -81,13 +82,23 @@ class AuthRepository(
         ).await()
 
         val profile = User(id = firebaseUser.uid, name = name, email = email)
-        saveProfile { users.document(firebaseUser.uid).set(profile) }
+        // emailLower se guarda aparte del modelo: es el índice con el que se comprueba
+        // si un correo pertenece a un usuario registrado antes de invitarlo a un grupo.
+        val data = mapOf(
+            "id" to profile.id,
+            "name" to profile.name,
+            "email" to profile.email,
+            "emailLower" to normalizeEmail(profile.email)
+        )
+        saveProfile { users.document(firebaseUser.uid).set(data) }
     }
 
     // ---------------------------------------------------------------- AUTH
 
     suspend fun login(email: String, password: String): Result<Unit> = safeCall {
-        auth.signInWithEmailAndPassword(email, password).await()
+        val firebaseUser = auth.signInWithEmailAndPassword(email, password).await().user
+        // Cuentas creadas antes de existir emailLower: se completa el perfil al iniciar sesión.
+        firebaseUser?.let { syncEmailIndex(it) }
         Unit
     }
 
@@ -110,7 +121,8 @@ class AuthRepository(
         val data = mapOf(
             "id" to firebaseUser.uid,
             "name" to name,
-            "email" to firebaseUser.email.orEmpty()
+            "email" to firebaseUser.email.orEmpty(),
+            "emailLower" to normalizeEmail(firebaseUser.email.orEmpty())
         )
         // merge: no pisa otros campos del perfil que puedan añadirse en el futuro.
         saveProfile { users.document(firebaseUser.uid).set(data, SetOptions.merge()) }
@@ -146,7 +158,13 @@ class AuthRepository(
         if (firebaseUser.email != previousEmail) {
             saveProfile {
                 users.document(firebaseUser.uid)
-                    .set(mapOf("email" to firebaseUser.email.orEmpty()), SetOptions.merge())
+                    .set(
+                        mapOf(
+                            "email" to firebaseUser.email.orEmpty(),
+                            "emailLower" to normalizeEmail(firebaseUser.email.orEmpty())
+                        ),
+                        SetOptions.merge()
+                    )
             }
         }
         refreshTrigger.update { it + 1 }
@@ -170,6 +188,25 @@ class AuthRepository(
     }
 
     // ------------------------------------------------------------- HELPERS
+
+    /** Mantiene `emailLower` del perfil igual al correo actual de Authentication. */
+    private suspend fun syncEmailIndex(firebaseUser: FirebaseUser) {
+        val email = firebaseUser.email ?: return
+        try {
+            saveProfile {
+                users.document(firebaseUser.uid).set(
+                    mapOf("emailLower" to normalizeEmail(email)),
+                    SetOptions.merge()
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // No debe impedir el inicio de sesión: se reintentará en el siguiente.
+        }
+    }
+
+    private fun normalizeEmail(email: String) = email.trim().lowercase(Locale.ROOT)
 
     private suspend fun reauthenticate(firebaseUser: FirebaseUser, password: String) {
         val email = firebaseUser.email ?: throw NotLoggedInException()
