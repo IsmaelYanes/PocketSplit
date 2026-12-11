@@ -294,6 +294,7 @@
     <string name="group_invite_self">No puedes invitarte a ti mismo.</string>
     <string name="group_invite_not_logged_in">Inicia sesión para compartir el grupo.</string>
     <string name="group_invite_not_found">No se encontró el grupo.</string>
+    <string name="group_invite_user_not_registered">Ese correo no pertenece a ningún usuario registrado en PocketSplit.</string>
     <string name="group_invite_not_synced">El grupo aún se está sincronizando. Inténtalo de nuevo en unos segundos.</string>
     <string name="group_invite_error">No se pudo enviar la invitación. Comprueba tu conexión.</string>
     <string name="group_members_count">Compartido con %1$d personas</string>

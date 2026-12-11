@@ -86,21 +86,21 @@ class GroupFinanceViewModel(
 
     private val expenseSnapshot: Flow<ExpenseSnapshot> =
         groupRepository.observeExpenses(groupId)
-                .map { ExpenseSnapshot(expenses = it, isLoaded = true) }
-                .catch { error ->
-                    when (error) {
-                        is SQLiteException -> emit(
-                            ExpenseSnapshot(
-                                isLoaded = true,
-                                errorMessage = getApplication<Application>().getString(
-                                    R.string.group_expense_load_error
-                                )
+            .map { ExpenseSnapshot(expenses = it, isLoaded = true) }
+            .catch { error ->
+                when (error) {
+                    is SQLiteException -> emit(
+                        ExpenseSnapshot(
+                            isLoaded = true,
+                            errorMessage = getApplication<Application>().getString(
+                                R.string.group_expense_load_error
                             )
                         )
+                    )
 
-                        else -> throw error
-                    }
+                    else -> throw error
                 }
+            }
 
     private val overviewSnapshot: Flow<OverviewSnapshot> =
         groupRepository.observeOverview(groupId)
@@ -161,17 +161,17 @@ class GroupFinanceViewModel(
             expenseSnapshot,
             overviewSnapshot
         ) { finance, participants, expenses, overview ->
-                GroupFinanceDataState(
-                    isLoading = !participants.isLoaded ||
+            GroupFinanceDataState(
+                isLoading = !participants.isLoaded ||
                         !expenses.isLoaded ||
                         !overview.isLoaded,
-                    finance = finance,
-                    participants = participants.participants,
-                    expenses = expenses.expenses,
-                    overview = overview.overview,
-                    overviewErrorMessage = overview.errorMessage,
-                    errorMessage = participants.errorMessage ?: expenses.errorMessage
-                )
+                finance = finance,
+                participants = participants.participants,
+                expenses = expenses.expenses,
+                overview = overview.overview,
+                overviewErrorMessage = overview.errorMessage,
+                errorMessage = participants.errorMessage ?: expenses.errorMessage
+            )
         }.catch { error ->
             when (error) {
                 is SQLiteException -> emit(
@@ -357,9 +357,9 @@ class GroupFinanceViewModel(
                 is LoadExpenseForEditResult.Available -> {
                     val ambiguousPayer = result.expense.payerId.takeIf { payerId ->
                         result.expense.splitMethod == SplitMethod.EQUAL &&
-                            result.shares.any {
-                                it.participantId == payerId && it.isBeneficiary == null
-                            }
+                                result.shares.any {
+                                    it.participantId == payerId && it.isBeneficiary == null
+                                }
                     }
                     GroupExpenseEditorUiState(
                         isOpen = true,
@@ -688,6 +688,7 @@ class GroupFinanceViewModel(
                                 InviteResult.NotLoggedIn -> R.string.group_invite_not_logged_in
                                 InviteResult.GroupNotFound -> R.string.group_invite_not_found
                                 InviteResult.GroupNotSynced -> R.string.group_invite_not_synced
+                                InviteResult.UserNotRegistered -> R.string.group_invite_user_not_registered
                                 else -> R.string.group_invite_error
                             }
                         )
