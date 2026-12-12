@@ -867,6 +867,12 @@ data class GroupFinanceUiState(
     /** El grupo tiene más de un miembro con cuenta. */
     val isShared: Boolean get() = (finance?.memberCount ?: 1) > 1
 
+    /**
+     * La cuenta actual es la propietaria del grupo. Misma regla que usa la sincronización
+     * para decidir entre borrar o salir; un grupo local sin dueño cuenta como propio.
+     */
+    val isOwner: Boolean get() = finance?.groupOwnerId.orEmpty().ifEmpty { currentUid } == currentUid
+
     /** Grupo compartido en el que la cuenta actual aún no ha dicho quién es. */
     val needsIdentity: Boolean
         get() = isShared &&
