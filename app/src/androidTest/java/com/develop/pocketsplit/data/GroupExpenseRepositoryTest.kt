@@ -34,12 +34,13 @@ class GroupExpenseRepositoryTest {
 
     private lateinit var db: PocketSplitDatabase
     private lateinit var repository: GroupRepository
+    private val ownerProvider = FixedOwnerProvider("test-user")
 
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, PocketSplitDatabase::class.java).build()
-        repository = GroupRepository(db)
+        repository = GroupRepository(db, ownerProvider)
     }
 
     @After
