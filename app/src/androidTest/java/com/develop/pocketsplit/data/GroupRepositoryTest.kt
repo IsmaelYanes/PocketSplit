@@ -182,7 +182,7 @@ class GroupRepositoryTest {
     }
 
     @Test
-    fun deleteGroup_cascadesGroupDataAndPreservesPersonalFinance() = runBlocking {
+    fun deleteGroup_marksGroupDeletedAndPreservesDataForSync() = runBlocking {
         val finance = createdGroup("Viaje", listOf("Ana", "Luis"))
         val personal = Finance(name = "Personal")
         db.financeDao().insert(personal)
@@ -211,10 +211,20 @@ class GroupRepositoryTest {
 
         assertTrue(repository.deleteGroup(finance.id) is DeleteGroupResult.Deleted)
 
-        listOf("group_participants", "shared_expenses", "expense_shares", "settlements").forEach {
-            db.openHelper.writableDatabase.query("SELECT COUNT(*) FROM $it").use { cursor ->
+        assertTrue(
+            db.financeDao().getAllByOwner("test-user")
+                .single { it.id == finance.id }
+                .deleted
+        )
+        mapOf(
+            "group_participants" to 2,
+            "shared_expenses" to 1,
+            "expense_shares" to 1,
+            "settlements" to 1
+        ).forEach { (table, expectedCount) ->
+            db.openHelper.writableDatabase.query("SELECT COUNT(*) FROM $table").use { cursor ->
                 assertTrue(cursor.moveToFirst())
-                assertEquals(0, cursor.getInt(0))
+                assertEquals(expectedCount, cursor.getInt(0))
             }
         }
         assertNotNull(db.financeDao().getById(personal.id))
@@ -239,7 +249,7 @@ class GroupRepositoryTest {
         try {
             val first = Room.databaseBuilder(context, PocketSplitDatabase::class.java, databaseName)
                 .build()
-            val firstRepository = GroupRepository(first)
+            val firstRepository = GroupRepository(first, FixedOwnerProvider("test-user"))
             val finance = (firstRepository.createGroup("Viaje", listOf("Ana", "Luis"))
                 as CreateGroupResult.Created).finance
             first.close()
@@ -247,10 +257,11 @@ class GroupRepositoryTest {
             val reopened = Room.databaseBuilder(context, PocketSplitDatabase::class.java, databaseName)
                 .build()
             try {
-                val reopenedRepository = GroupRepository(reopened)
+                val ownerProvider = FixedOwnerProvider("test-user")
+                val reopenedRepository = GroupRepository(reopened, ownerProvider)
                 assertEquals(
                     "Viaje",
-                    FinanceRepository(reopened).observeFinances().first().single().name
+                    FinanceRepository(reopened, ownerProvider).observeFinances().first().single().name
                 )
                 assertEquals(
                     listOf("Ana", "Luis"),
