@@ -20,6 +20,7 @@ import com.develop.pocketsplit.data.repository.InviteResult
 import com.develop.pocketsplit.data.repository.LoadExpenseForEditResult
 import com.develop.pocketsplit.data.repository.RecordSettlementResult
 import com.develop.pocketsplit.data.repository.RemoveParticipantResult
+import com.develop.pocketsplit.data.repository.RenameParticipantResult
 import com.develop.pocketsplit.data.repository.VoidSettlementResult
 import com.develop.pocketsplit.data.sync.FirebaseOwnerProvider
 import com.develop.pocketsplit.data.sync.SyncScheduler
@@ -311,6 +312,39 @@ class GroupFinanceViewModel(
                     errorMessage = getApplication<Application>().getString(
                         R.string.group_participant_remove_error
                     )
+                )
+            }
+        }
+    }
+
+    fun renameParticipant(participantId: String, name: String) {
+        if (participantOperation.value.isSaving) return
+        participantOperation.value = ParticipantOperationState(isSaving = true)
+
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            participantOperation.value = when (
+                groupRepository.renameParticipant(groupId, participantId, name)
+            ) {
+                is RenameParticipantResult.Renamed -> ParticipantOperationState(
+                    message = app.getString(R.string.group_participant_renamed),
+                    shouldDismissAddDialog = true
+                )
+
+                RenameParticipantResult.InvalidName -> ParticipantOperationState(
+                    errorMessage = app.getString(R.string.group_participant_name_required)
+                )
+
+                RenameParticipantResult.DuplicateParticipant -> ParticipantOperationState(
+                    errorMessage = app.getString(R.string.group_participant_duplicate)
+                )
+
+                RenameParticipantResult.NotFound -> ParticipantOperationState(
+                    errorMessage = app.getString(R.string.group_participant_not_found)
+                )
+
+                is RenameParticipantResult.StorageError -> ParticipantOperationState(
+                    errorMessage = app.getString(R.string.group_participant_rename_error)
                 )
             }
         }
@@ -734,24 +768,31 @@ class GroupFinanceViewModel(
         }
     }
 
-    /** "No estoy en la lista": se crea un participante con mi nombre y se vincula a mi cuenta. */
-    fun joinAsNewParticipant() {
+    /** Nombre sugerido (el de la cuenta) al unirse con "No estoy en la lista". */
+    fun suggestedJoinName(): String = sharingRepository.myDisplayName()
+
+    fun clearIdentityError() {
+        if (!sharingState.value.isLinkingIdentity) {
+            sharingState.update { it.copy(identityError = null) }
+        }
+    }
+
+    /** "No estoy en la lista": se crea un participante con el nombre elegido y se vincula a mi cuenta. */
+    fun joinAsNewParticipant(name: String) {
         if (sharingState.value.isLinkingIdentity) return
         sharingState.update { it.copy(isLinkingIdentity = true, identityError = null) }
 
         viewModelScope.launch {
             val app = getApplication<Application>()
             val error = try {
-                when (
-                    val result = groupRepository.addParticipant(
-                        groupId,
-                        sharingRepository.myDisplayName()
-                    )
-                ) {
+                when (val result = groupRepository.addParticipant(groupId, name)) {
                     is AddParticipantResult.Added -> {
                         sharingRepository.linkMeToParticipant(groupId, result.participant.id)
                         null
                     }
+
+                    AddParticipantResult.InvalidName ->
+                        app.getString(R.string.group_participant_name_required)
 
                     AddParticipantResult.DuplicateParticipant ->
                         app.getString(R.string.group_participant_duplicate)

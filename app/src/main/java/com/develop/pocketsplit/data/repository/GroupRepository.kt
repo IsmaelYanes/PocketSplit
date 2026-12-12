@@ -58,6 +58,14 @@ sealed interface RemoveParticipantResult {
     data class StorageError(val cause: SQLiteException) : RemoveParticipantResult
 }
 
+sealed interface RenameParticipantResult {
+    data class Renamed(val participant: GroupParticipant) : RenameParticipantResult
+    object InvalidName : RenameParticipantResult
+    object DuplicateParticipant : RenameParticipantResult
+    object NotFound : RenameParticipantResult
+    data class StorageError(val cause: SQLiteException) : RenameParticipantResult
+}
+
 sealed interface DeleteGroupResult {
     object Deleted : DeleteGroupResult
     object NotFound : DeleteGroupResult
@@ -270,6 +278,49 @@ class GroupRepository(
         } catch (exception: SQLiteException) {
             RemoveParticipantResult.StorageError(exception)
         }
+
+    suspend fun renameParticipant(
+        groupId: String,
+        participantId: String,
+        newName: String
+    ): RenameParticipantResult {
+        val trimmedName = newName.trim()
+        if (trimmedName.isEmpty()) return RenameParticipantResult.InvalidName
+        val key = nameKey(trimmedName)
+
+        return try {
+            database.withTransaction {
+                val finance = financeDao.getById(groupId)
+                if (finance?.isGroup != true) {
+                    return@withTransaction RenameParticipantResult.NotFound
+                }
+                val participant = participantDao.getById(groupId, participantId)
+                    ?: return@withTransaction RenameParticipantResult.NotFound
+
+                if (participant.name == trimmedName) {
+                    return@withTransaction RenameParticipantResult.Renamed(participant)
+                }
+                // Otro participante con el mismo nombre (se permite cambiar solo mayúsculas).
+                val other = participantDao.getByNameKey(groupId, key)
+                if (other != null && other.id != participantId) {
+                    return@withTransaction RenameParticipantResult.DuplicateParticipant
+                }
+
+                val updated = participant.copy(
+                    name = trimmedName,
+                    nameKey = key,
+                    updatedAt = System.currentTimeMillis(),
+                    syncState = SyncState.PENDING
+                )
+                participantDao.update(updated)
+                RenameParticipantResult.Renamed(updated)
+            }.also { if (it is RenameParticipantResult.Renamed) syncTrigger.requestSync() }
+        } catch (exception: SQLiteConstraintException) {
+            RenameParticipantResult.DuplicateParticipant
+        } catch (exception: SQLiteException) {
+            RenameParticipantResult.StorageError(exception)
+        }
+    }
 
     suspend fun deleteGroup(groupId: String): DeleteGroupResult =
         try {

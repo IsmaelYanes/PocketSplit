@@ -65,6 +65,12 @@
     <string name="group_participant_inactive_name">%1$s (inactivo; se conserva su historial)</string>
     <string name="group_participant_not_found">El participante ya no está en este grupo.</string>
     <string name="group_participant_remove_error">No se pudo retirar al participante. Inténtalo de nuevo.</string>
+    <string name="group_participant_rename_title">Editar nombre</string>
+    <string name="group_participant_rename_action">Editar nombre de %1$s</string>
+    <string name="group_participant_renamed">Nombre actualizado.</string>
+    <string name="group_participant_rename_error">No se pudo cambiar el nombre. Inténtalo de nuevo.</string>
+    <string name="group_identity_name_title">¿Cómo quieres llamarte?</string>
+    <string name="group_identity_join">Unirme</string>
     <string name="group_expenses_heading">Gastos</string>
     <string name="group_expenses_empty">Todavía no hay gastos en este grupo.</string>
     <string name="group_expense_add">Añadir gasto</string>

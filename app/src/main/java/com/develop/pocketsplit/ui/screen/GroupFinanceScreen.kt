@@ -83,6 +83,7 @@ fun GroupFinanceScreen(
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var showParticipantManagement by rememberSaveable { mutableStateOf(false) }
     var selectedTab by rememberSaveable { mutableStateOf(GroupFinanceTab.EXPENSES) }
+    var participantToRename by remember { mutableStateOf<GroupParticipant?>(null) }
     var participantToRemove by remember { mutableStateOf<GroupParticipant?>(null) }
     var expenseToDelete by remember { mutableStateOf<SharedExpense?>(null) }
     var settlementToVoid by remember { mutableStateOf<Settlement?>(null) }
@@ -90,12 +91,21 @@ fun GroupFinanceScreen(
     var showDeleteGroupConfirmation by rememberSaveable { mutableStateOf(false) }
     var showInviteDialog by rememberSaveable { mutableStateOf(false) }
     var identityDismissed by rememberSaveable { mutableStateOf(false) }
+    var showJoinNameDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.shouldDismissAddDialog) {
         if (state.shouldDismissAddDialog) {
             showAddDialog = false
+            if (participantToRename != null) {
+                participantToRename = null
+                showParticipantManagement = true
+            }
             viewModel.consumeAddParticipantSuccess()
         }
+    }
+    LaunchedEffect(state.needsIdentity) {
+        // Al quedar vinculado ya no hace falta el diálogo de nombre.
+        if (!state.needsIdentity) showJoinNameDialog = false
     }
     LaunchedEffect(state.sharing.shouldDismissInvite) {
         if (state.sharing.shouldDismissInvite) {
@@ -589,6 +599,11 @@ fun GroupFinanceScreen(
                             participant = participant,
                             currentUid = state.currentUid,
                             enabled = !state.isSavingParticipant,
+                            onEdit = {
+                                viewModel.resetParticipantOperation()
+                                showParticipantManagement = false
+                                participantToRename = participant
+                            },
                             onRemove = { participantToRemove = participant }
                         )
                     }
@@ -630,6 +645,23 @@ fun GroupFinanceScreen(
         )
     }
 
+    participantToRename?.let { participant ->
+        AddGroupParticipantDialog(
+            title = stringResource(R.string.group_participant_rename_title),
+            confirmLabel = stringResource(R.string.common_save),
+            initialName = participant.name,
+            isSaving = state.isSavingParticipant,
+            submissionError = state.participantErrorMessage,
+            onDismiss = {
+                participantToRename = null
+                viewModel.resetParticipantOperation()
+                showParticipantManagement = true
+            },
+            onInputChanged = viewModel::clearParticipantFeedback,
+            onConfirm = { viewModel.renameParticipant(participant.id, it) }
+        )
+    }
+
     if (showInviteDialog) {
         InviteMemberDialog(
             isSending = state.sharing.isInviting,
@@ -644,7 +676,7 @@ fun GroupFinanceScreen(
     }
 
     // Tras unirse a un grupo compartido: "¿quién eres?" para asociar los gastos a la cuenta.
-    if (state.needsIdentity && !identityDismissed) {
+    if (state.needsIdentity && !identityDismissed && !showJoinNameDialog) {
         AlertDialog(
             onDismissRequest = { identityDismissed = true },
             title = { Text(stringResource(R.string.group_identity_title)) },
@@ -672,7 +704,10 @@ fun GroupFinanceScreen(
                             }
                         }
                     TextButton(
-                        onClick = viewModel::joinAsNewParticipant,
+                        onClick = {
+                            viewModel.clearIdentityError()
+                            showJoinNameDialog = true
+                        },
                         enabled = !state.sharing.isLinkingIdentity,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -685,6 +720,19 @@ fun GroupFinanceScreen(
                     Text(stringResource(R.string.group_identity_later))
                 }
             }
+        )
+    }
+
+    if (state.needsIdentity && showJoinNameDialog) {
+        AddGroupParticipantDialog(
+            title = stringResource(R.string.group_identity_name_title),
+            confirmLabel = stringResource(R.string.group_identity_join),
+            initialName = remember { viewModel.suggestedJoinName() },
+            isSaving = state.sharing.isLinkingIdentity,
+            submissionError = state.sharing.identityError,
+            onDismiss = { showJoinNameDialog = false },
+            onInputChanged = viewModel::clearIdentityError,
+            onConfirm = viewModel::joinAsNewParticipant
         )
     }
 
@@ -1030,6 +1078,7 @@ private fun ParticipantRow(
     participant: GroupParticipant,
     currentUid: String = "",
     enabled: Boolean,
+    onEdit: () -> Unit,
     onRemove: () -> Unit
 ) {
     val isMe = participant.linkedUid != null && currentUid.isNotEmpty() && participant.linkedUid == currentUid
@@ -1079,6 +1128,18 @@ private fun ParticipantRow(
                 )
             }
             if (participant.isActive) {
+                IconButton(
+                    onClick = onEdit,
+                    enabled = enabled
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = stringResource(
+                            R.string.group_participant_rename_action,
+                            participant.name
+                        )
+                    )
+                }
                 IconButton(
                     onClick = onRemove,
                     enabled = enabled

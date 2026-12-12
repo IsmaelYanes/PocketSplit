@@ -11,6 +11,7 @@ import com.develop.pocketsplit.data.repository.DeleteGroupResult
 import com.develop.pocketsplit.data.repository.FinanceRepository
 import com.develop.pocketsplit.data.repository.GroupRepository
 import com.develop.pocketsplit.data.repository.RemoveParticipantResult
+import com.develop.pocketsplit.data.repository.RenameParticipantResult
 import com.develop.pocketsplit.model.Finance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -273,6 +274,55 @@ class GroupRepositoryTest {
         } finally {
             context.deleteDatabase(databaseName)
         }
+    }
+
+    @Test
+    fun renameParticipant_updatesNameAndTrimsSpaces() = runBlocking {
+        val finance = createdGroup("Viaje", listOf("Ana", "Luis"))
+        val ana = repository.observeParticipants(finance.id).first().first { it.name == "Ana" }
+
+        val result = repository.renameParticipant(finance.id, ana.id, "  Marta ")
+
+        assertTrue(result is RenameParticipantResult.Renamed)
+        assertEquals(
+            listOf("Luis", "Marta"),
+            repository.observeParticipants(finance.id).first().map { it.name }.sorted()
+        )
+    }
+
+    @Test
+    fun renameParticipant_rejectsNameUsedByAnotherParticipant() = runBlocking {
+        val finance = createdGroup("Viaje", listOf("Ana", "Luis"))
+        val ana = repository.observeParticipants(finance.id).first().first { it.name == "Ana" }
+
+        val result = repository.renameParticipant(finance.id, ana.id, "luis")
+
+        assertTrue(result is RenameParticipantResult.DuplicateParticipant)
+        assertEquals(
+            listOf("Ana", "Luis"),
+            repository.observeParticipants(finance.id).first().map { it.name }.sorted()
+        )
+    }
+
+    @Test
+    fun renameParticipant_allowsChangingOnlyCase() = runBlocking {
+        val finance = createdGroup("Viaje", listOf("Ana", "Luis"))
+        val ana = repository.observeParticipants(finance.id).first().first { it.name == "Ana" }
+
+        val result = repository.renameParticipant(finance.id, ana.id, "ANA")
+
+        assertTrue(result is RenameParticipantResult.Renamed)
+        assertEquals("ANA", (result as RenameParticipantResult.Renamed).participant.name)
+    }
+
+    @Test
+    fun renameParticipant_rejectsBlankName() = runBlocking {
+        val finance = createdGroup("Viaje", listOf("Ana", "Luis"))
+        val ana = repository.observeParticipants(finance.id).first().first { it.name == "Ana" }
+
+        val result = repository.renameParticipant(finance.id, ana.id, "   ")
+
+        assertTrue(result is RenameParticipantResult.InvalidName)
     }
 
     private suspend fun createdGroup(name: String, participants: List<String>): Finance {

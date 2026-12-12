@@ -17,19 +17,26 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.develop.pocketsplit.R
 
+/**
+ * Diálogo con un único campo de nombre. Se usa para añadir un participante, renombrarlo
+ * y para elegir el nombre al unirse a un grupo.
+ */
 @Composable
 fun AddGroupParticipantDialog(
     isSaving: Boolean,
     submissionError: String?,
     onDismiss: () -> Unit,
     onInputChanged: () -> Unit,
-    onConfirm: (String) -> Unit
+    onConfirm: (String) -> Unit,
+    title: String = stringResource(R.string.group_participant_add_title),
+    confirmLabel: String = stringResource(R.string.group_participant_add),
+    initialName: String = ""
 ) {
-    var name by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf(initialName) }
 
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
-        title = { Text(stringResource(R.string.group_participant_add_title)) },
+        title = { Text(title) },
         text = {
             Column {
                 OutlinedTextField(
@@ -56,12 +63,7 @@ fun AddGroupParticipantDialog(
                 onClick = { onConfirm(name) },
                 enabled = !isSaving
             ) {
-                Text(
-                    stringResource(
-                        if (isSaving) R.string.common_saving
-                        else R.string.group_participant_add
-                    )
-                )
+                Text(if (isSaving) stringResource(R.string.common_saving) else confirmLabel)
             }
         },
         dismissButton = {
