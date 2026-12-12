@@ -256,11 +256,13 @@
     <string name="account_password_changed">Contraseña actualizada.</string>
 
     <!-- Ajustes: preferencias -->
+    <string name="settings_user_settings">Ajustes de usuario</string>
+    <string name="settings_user_settings_summary">Cambio de nombre, correo, contraseña</string>
     <string name="settings_preferences">Preferencias</string>
     <string name="settings_appearance">Apariencia</string>
     <string name="settings_appearance_summary">Tema y colores</string>
     <string name="settings_accessibility">Accesibilidad</string>
-    <string name="settings_accessibility_summary">Contraste, tamaño del texto y animaciones</string>
+    <string name="settings_accessibility_summary">Contraste, tamaño texto, animaciones</string>
     <string name="settings_reset">Restablecer preferencias</string>
     <string name="settings_reset_done">Preferencias restablecidas a sus valores por defecto.</string>
 
