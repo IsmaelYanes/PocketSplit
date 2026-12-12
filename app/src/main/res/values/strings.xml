@@ -13,7 +13,6 @@
     <string name="home_add">Añadir cuenta o grupo</string>
     <string name="home_empty">Aún no tienes gestiones.</string>
     <string name="home_add_choice_title">Añadir una gestión</string>
-    <string name="home_add_choice_message">Elige qué tipo de gestión quieres crear.</string>
     <string name="home_add_personal">Cuenta individual</string>
     <string name="home_add_group">Grupo compartido</string>
 
