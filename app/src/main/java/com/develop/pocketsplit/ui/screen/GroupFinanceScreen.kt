@@ -164,7 +164,14 @@ fun GroupFinanceScreen(
                     onDismissRequest = { groupMenuExpanded = false }
                 ) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.finance_delete)) },
+                        text = {
+                            Text(
+                                stringResource(
+                                    if (state.isOwner) R.string.finance_delete
+                                    else R.string.group_leave
+                                )
+                            )
+                        },
                         onClick = {
                             groupMenuExpanded = false
                             showDeleteGroupConfirmation = true
@@ -753,12 +760,20 @@ fun GroupFinanceScreen(
                     showDeleteGroupConfirmation = false
                 }
             },
-            title = { Text(stringResource(R.string.group_delete_title)) },
+            title = {
+                Text(
+                    stringResource(
+                        if (state.isOwner) R.string.group_delete_title
+                        else R.string.group_leave
+                    )
+                )
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         stringResource(
-                            R.string.group_delete_message,
+                            if (state.isOwner) R.string.group_delete_message
+                            else R.string.group_leave_message,
                             state.finance?.name.orEmpty()
                         )
                     )
@@ -786,7 +801,8 @@ fun GroupFinanceScreen(
                     Text(
                         stringResource(
                             if (state.groupDeletion.isDeleting) R.string.common_saving
-                            else R.string.finance_delete
+                            else if (state.isOwner) R.string.finance_delete
+                            else R.string.group_leave_confirm
                         )
                     )
                 }

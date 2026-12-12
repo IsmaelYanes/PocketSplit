@@ -149,6 +149,9 @@
     <string name="group_delete_message">Se eliminará «%1$s» y todo su historial de participantes, gastos y liquidaciones. Esta acción no se puede deshacer. Las cuentas personales no se verán afectadas.</string>
     <string name="group_delete_error">No se pudo eliminar el grupo. Inténtalo de nuevo.</string>
     <string name="group_delete_not_found">Este grupo ya no está disponible.</string>
+    <string name="group_leave">Salir del grupo</string>
+    <string name="group_leave_confirm">Salir</string>
+    <string name="group_leave_message">Saldrás de «%1$s». El grupo y su historial seguirán disponibles para el resto de miembros y tu cuenta quedará desvinculada de tu participante.</string>
     <string name="common_create">Crear</string>
     <string name="common_saving">Guardando…</string>
     <string name="common_cancel">Cancelar</string>
