@@ -2,6 +2,7 @@ package com.develop.pocketsplit.ui.screen
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -141,6 +142,18 @@ fun LoginContent(
                 modifier = Modifier.fillMaxWidth()
             )
 
+            if (!isRegister) {
+                TextButton(
+                    onClick = { onForgotPassword(email) },
+                    enabled = !state.isLoading,
+                    modifier = Modifier.align(Alignment.Start),
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.auth_forgot_password),
+                    )
+                }
+            }
         }
 
         if (isRegister) {
@@ -197,13 +210,12 @@ fun LoginContent(
             }
         }
 
-        if (!isRegister) {
-            TextButton(
-                onClick = { onForgotPassword(email) },
-                enabled = !state.isLoading
-            ) {
-                Text(stringResource(R.string.auth_forgot_password))
-            }
+        OutlinedButton(
+            onClick = onContinueAsGuest,
+            enabled = !state.isLoading,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.login_continue_guest))
         }
 
         TextButton(
@@ -215,14 +227,6 @@ fun LoginContent(
                     if (isRegister) R.string.auth_switch_to_login else R.string.auth_switch_to_register
                 )
             )
-        }
-
-        OutlinedButton(
-            onClick = onContinueAsGuest,
-            enabled = !state.isLoading,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(R.string.login_continue_guest))
         }
     }
 }
