@@ -134,6 +134,8 @@ class GroupRemoteDataSource(
 
     /** Un miembro que no es el propietario abandona el grupo. */
     suspend fun leaveGroup(groupId: String, uid: String) = withDeadline {
+        // Primero se desvincula (aún somos miembros), después se abandona.
+        unlinkParticipants(groupId, uid)
         groups.document(groupId).update("memberIds", FieldValue.arrayRemove(uid)).await()
     }
 
@@ -144,10 +146,31 @@ class GroupRemoteDataSource(
             if (document.getString("ownerId") == uid) {
                 deleteGroupNow(document.id)
             } else {
+                // Primero se desvincula (aún somos miembros), después se abandona.
+                unlinkParticipants(document.id, uid)
                 groups.document(document.id)
                     .update("memberIds", FieldValue.arrayRemove(uid)).await()
             }
         }
+    }
+
+    /**
+     * Pone linkedUid = null en los participantes vinculados a [uid]. Sube updatedAt para que
+     * el resto de dispositivos acepte el cambio al fusionar con Firestore.
+     */
+    private suspend fun unlinkParticipants(groupId: String, uid: String) {
+        val linked = content(groupId, PARTICIPANTS)
+            .whereEqualTo("linkedUid", uid)
+            .get(Source.SERVER)
+            .await()
+        if (linked.isEmpty) return
+
+        val now = System.currentTimeMillis()
+        firestore.batch().apply {
+            linked.documents.forEach { document ->
+                update(document.reference, mapOf("linkedUid" to null, "updatedAt" to now))
+            }
+        }.commit().await()
     }
 
     private suspend fun deleteGroupNow(groupId: String) {
