@@ -188,6 +188,10 @@
     <string name="finance_expense">Gasto</string>
     <string name="finance_save">Guardar Transacción</string>
     <string name="finance_recent_title">Movimientos Recientes</string>
+    <string name="finance_add_movement">Añadir movimiento</string>
+    <string name="finance_movement_type">Tipo de movimiento</string>
+    <string name="finance_empty_title">Aún no hay movimientos</string>
+    <string name="finance_empty_message">Añade un ingreso o un gasto para empezar a llevar tu cuenta.</string>
 
     <!-- Gestión de usuarios: pantalla de acceso -->
     <string name="auth_title_login">Iniciar sesión</string>

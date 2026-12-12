@@ -1,29 +1,64 @@
 package com.develop.pocketsplit.ui.screen
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.develop.pocketsplit.R
 import com.develop.pocketsplit.model.CategoryType
+import com.develop.pocketsplit.model.FinanceTransaction
 import com.develop.pocketsplit.ui.components.ConfirmDeleteDialog
+import com.develop.pocketsplit.ui.components.IndividualTransactionDialog
 import com.develop.pocketsplit.ui.components.RenameFinanceDialog
 import com.develop.pocketsplit.ui.viewmodel.FinanceViewModel
 import com.develop.pocketsplit.util.EuroCurrencyFormatter
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+import java.time.format.FormatStyle
+import java.util.Locale
 
 @Composable
 fun FinanceScreen(
@@ -31,40 +66,32 @@ fun FinanceScreen(
     modifier: Modifier = Modifier,
     viewModel: FinanceViewModel = viewModel()
 ) {
-    var description by remember { mutableStateOf("") }
-    var amountText by remember { mutableStateOf("") }
-    var selectedType by remember { mutableStateOf(CategoryType.EXPENSE) }
-
     val finance by viewModel.finance.collectAsStateWithLifecycle()
     val transactions by viewModel.transactions.collectAsStateWithLifecycle()
     val balanceState by viewModel.balanceState.collectAsStateWithLifecycle()
     val transactionEntryState by viewModel.transactionEntryState.collectAsStateWithLifecycle()
+    var menuExpanded by remember { mutableStateOf(false) }
+    var showRename by rememberSaveable { mutableStateOf(false) }
+    var showDelete by rememberSaveable { mutableStateOf(false) }
+    var showTransactionDialog by rememberSaveable { mutableStateOf(false) }
 
     if (finance?.isGroup == true) {
         GroupFinanceScreen(modifier = modifier, onBack = onBack)
         return
     }
 
-    val balanceCents = balanceState.balanceCents
-    val displayName = finance?.name ?: stringResource(R.string.finance_name_placeholder)
-    var menuExpanded by remember { mutableStateOf(false) }
-    var showRename by rememberSaveable { mutableStateOf(false) }
-    var showDelete by rememberSaveable { mutableStateOf(false) }
-
     LaunchedEffect(transactionEntryState.succeeded) {
         if (transactionEntryState.succeeded) {
-            description = ""
-            amountText = ""
+            showTransactionDialog = false
             viewModel.resetTransactionEntryState()
         }
     }
 
     Column(
-        modifier = modifier // 2. Usamos el modifier recibido del Scaffold
+        modifier = modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        // Cabecera con flecha de volver, nombre de la finanza y menú de opciones
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(
@@ -73,8 +100,8 @@ fun FinanceScreen(
                 )
             }
             Text(
-                text = displayName,
-                style = MaterialTheme.typography.headlineMedium,
+                text = finance?.name ?: stringResource(R.string.finance_name_placeholder),
+                style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.weight(1f)
             )
             Box {
@@ -84,40 +111,54 @@ fun FinanceScreen(
                         contentDescription = stringResource(R.string.finance_more_options)
                     )
                 }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false }
+                ) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.finance_rename)) },
-                        onClick = { menuExpanded = false; showRename = true }
+                        onClick = {
+                            menuExpanded = false
+                            showRename = true
+                        }
                     )
-
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.finance_delete)) },
-                        onClick = { menuExpanded = false; showDelete = true }
+                        onClick = {
+                            menuExpanded = false
+                            showDelete = true
+                        }
                     )
                 }
             }
         }
-        Spacer(modifier = Modifier.height(16.dp))
 
-        // Tarjeta de Balance
         Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer
+            )
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 22.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(
                     text = stringResource(R.string.finance_total_balance),
-                    style = MaterialTheme.typography.bodyLarge
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
+                val balanceCents = balanceState.balanceCents
                 if (balanceCents != null) {
                     Text(
                         text = EuroCurrencyFormatter.formatCents(balanceCents),
                         style = MaterialTheme.typography.headlineLarge,
-                        color = if (balanceCents >= 0) {
-                            Color(0xFF2E7D32)
-                        } else {
-                            Color(0xFFC62828)
-                        }
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 } else {
                     Text(
@@ -129,146 +170,202 @@ fun FinanceScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Formulario rápido para agregar transacción
-        Text(
-            text = stringResource(R.string.finance_add_title),
-            style = MaterialTheme.typography.titleMedium
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        OutlinedTextField(
-            value = description,
-            onValueChange = {
-                description = it
-                viewModel.clearTransactionEntryError()
-            },
-            label = { Text(stringResource(R.string.finance_description_label)) },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !transactionEntryState.isSaving,
-            singleLine = true
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        OutlinedTextField(
-            value = amountText,
-            onValueChange = {
-                amountText = it
-                viewModel.clearTransactionEntryError()
-            },
-            label = { Text(stringResource(R.string.finance_amount_label)) },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !transactionEntryState.isSaving,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Button(
-                onClick = { selectedType = CategoryType.INCOME },
-                enabled = !transactionEntryState.isSaving,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (selectedType == CategoryType.INCOME) Color.Green else Color.Gray
-                )
-            ) {
-                Text(stringResource(R.string.finance_income))
-            }
-            Button(
-                onClick = { selectedType = CategoryType.EXPENSE },
-                enabled = !transactionEntryState.isSaving,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (selectedType == CategoryType.EXPENSE) Color.Red else Color.Gray
-                )
-            ) {
-                Text(stringResource(R.string.finance_expense))
-            }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Button(
-            onClick = { viewModel.addTransaction(amountText, selectedType, description) },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !transactionEntryState.isSaving
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 24.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                stringResource(
-                    if (transactionEntryState.isSaving) {
-                        R.string.common_saving
-                    } else {
-                        R.string.finance_save
-                    }
+                text = stringResource(R.string.finance_recent_title),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f)
+            )
+            FloatingActionButton(
+                onClick = {
+                    viewModel.resetTransactionEntryState()
+                    showTransactionDialog = true
+                },
+                modifier = Modifier.size(52.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = stringResource(R.string.finance_add_movement)
                 )
-            )
+            }
         }
 
-        if (transactionEntryState.errorMessage != null) {
-            Text(
-                text = transactionEntryState.errorMessage.orEmpty(),
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 8.dp)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Lista de transacciones recientes
-        Text(
-            text = stringResource(R.string.finance_recent_title),
-            style = MaterialTheme.typography.titleMedium
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
-            items(transactions, key = { it.id }) { transaction ->
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text(text = transaction.description, style = MaterialTheme.typography.bodyLarge)
-                            Text(text = transaction.date, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                        }
-                        val signedAmount = if (transaction.type == CategoryType.INCOME) {
-                            "+${EuroCurrencyFormatter.formatCents(transaction.amountCents)}"
-                        } else {
-                            "−${EuroCurrencyFormatter.formatCents(transaction.amountCents)}"
-                        }
-                        Text(
-                            text = signedAmount,
-                            color = if (transaction.type == CategoryType.INCOME) Color(0xFF2E7D32) else Color(0xFFC62828),
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                    }
+        if (transactions.isEmpty()) {
+            EmptyTransactionsState(modifier = Modifier.weight(1f))
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(transactions, key = { it.id }) { transaction ->
+                    TransactionRow(transaction)
                 }
             }
         }
     }
+
+    if (showTransactionDialog) {
+        IndividualTransactionDialog(
+            isSaving = transactionEntryState.isSaving,
+            errorMessage = transactionEntryState.errorMessage,
+            onDismiss = {
+                showTransactionDialog = false
+                viewModel.resetTransactionEntryState()
+            },
+            onInputChanged = viewModel::clearTransactionEntryError,
+            onSubmit = viewModel::addTransaction
+        )
+    }
+
     if (showRename) {
         RenameFinanceDialog(
             currentName = finance?.name.orEmpty(),
             onDismiss = { showRename = false },
-            onConfirm = { viewModel.renameFinance(it); showRename = false }
+            onConfirm = {
+                viewModel.renameFinance(it)
+                showRename = false
+            }
         )
     }
 
     if (showDelete) {
         ConfirmDeleteDialog(
             title = stringResource(R.string.finance_delete_title),
-            message = stringResource(R.string.finance_delete_message, displayName),
+            message = stringResource(
+                R.string.finance_delete_message,
+                finance?.name ?: stringResource(R.string.finance_name_placeholder)
+            ),
             onDismiss = { showDelete = false },
-            onConfirm = { showDelete = false; viewModel.deleteFinance(onDeleted = onBack) }
+            onConfirm = {
+                showDelete = false
+                viewModel.deleteFinance(onDeleted = onBack)
+            }
         )
     }
 }
+
+@Composable
+private fun EmptyTransactionsState(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Surface(
+                modifier = Modifier.size(64.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Receipt,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(30.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = stringResource(R.string.finance_empty_title),
+                style = MaterialTheme.typography.titleMedium
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.finance_empty_message),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun TransactionRow(transaction: FinanceTransaction) {
+    val isIncome = transaction.type == CategoryType.INCOME
+    val tint = if (isIncome) {
+        MaterialTheme.colorScheme.tertiary
+    } else {
+        MaterialTheme.colorScheme.error
+    }
+    val amountPrefix = if (isIncome) "+" else "−"
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                modifier = Modifier.size(42.dp),
+                shape = CircleShape,
+                color = if (isIncome) {
+                    MaterialTheme.colorScheme.tertiaryContainer
+                } else {
+                    MaterialTheme.colorScheme.errorContainer
+                }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (isIncome) {
+                            Icons.Default.ArrowDownward
+                        } else {
+                            Icons.Default.ArrowUpward
+                        },
+                        contentDescription = null,
+                        tint = if (isIncome) {
+                            MaterialTheme.colorScheme.onTertiaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onErrorContainer
+                        },
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = transaction.description,
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Text(
+                    text = formatTransactionDate(transaction.date),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                text = amountPrefix + EuroCurrencyFormatter.formatCents(transaction.amountCents),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = tint
+            )
+        }
+    }
+}
+
+private fun formatTransactionDate(date: String): String =
+    try {
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+            .withLocale(Locale.getDefault())
+            .format(LocalDate.parse(date))
+    } catch (_: DateTimeParseException) {
+        date
+    }
