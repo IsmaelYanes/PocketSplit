@@ -91,6 +91,7 @@ fun GroupFinanceScreen(
     var showDeleteGroupConfirmation by rememberSaveable { mutableStateOf(false) }
     var showInviteDialog by rememberSaveable { mutableStateOf(false) }
     var identityDismissed by rememberSaveable { mutableStateOf(false) }
+    var showJoinNameDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.shouldDismissAddDialog) {
         if (state.shouldDismissAddDialog) {
@@ -101,6 +102,10 @@ fun GroupFinanceScreen(
             }
             viewModel.consumeAddParticipantSuccess()
         }
+    }
+    LaunchedEffect(state.needsIdentity) {
+        // Al quedar vinculado ya no hace falta el diálogo de nombre.
+        if (!state.needsIdentity) showJoinNameDialog = false
     }
     LaunchedEffect(state.sharing.shouldDismissInvite) {
         if (state.sharing.shouldDismissInvite) {
@@ -671,7 +676,7 @@ fun GroupFinanceScreen(
     }
 
     // Tras unirse a un grupo compartido: "¿quién eres?" para asociar los gastos a la cuenta.
-    if (state.needsIdentity && !identityDismissed) {
+    if (state.needsIdentity && !identityDismissed && !showJoinNameDialog) {
         AlertDialog(
             onDismissRequest = { identityDismissed = true },
             title = { Text(stringResource(R.string.group_identity_title)) },
@@ -699,7 +704,10 @@ fun GroupFinanceScreen(
                             }
                         }
                     TextButton(
-                        onClick = viewModel::joinAsNewParticipant,
+                        onClick = {
+                            viewModel.clearIdentityError()
+                            showJoinNameDialog = true
+                        },
                         enabled = !state.sharing.isLinkingIdentity,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -712,6 +720,19 @@ fun GroupFinanceScreen(
                     Text(stringResource(R.string.group_identity_later))
                 }
             }
+        )
+    }
+
+    if (state.needsIdentity && showJoinNameDialog) {
+        AddGroupParticipantDialog(
+            title = stringResource(R.string.group_identity_name_title),
+            confirmLabel = stringResource(R.string.group_identity_join),
+            initialName = remember { viewModel.suggestedJoinName() },
+            isSaving = state.sharing.isLinkingIdentity,
+            submissionError = state.sharing.identityError,
+            onDismiss = { showJoinNameDialog = false },
+            onInputChanged = viewModel::clearIdentityError,
+            onConfirm = viewModel::joinAsNewParticipant
         )
     }
 

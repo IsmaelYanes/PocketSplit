@@ -768,24 +768,31 @@ class GroupFinanceViewModel(
         }
     }
 
-    /** "No estoy en la lista": se crea un participante con mi nombre y se vincula a mi cuenta. */
-    fun joinAsNewParticipant() {
+    /** Nombre sugerido (el de la cuenta) al unirse con "No estoy en la lista". */
+    fun suggestedJoinName(): String = sharingRepository.myDisplayName()
+
+    fun clearIdentityError() {
+        if (!sharingState.value.isLinkingIdentity) {
+            sharingState.update { it.copy(identityError = null) }
+        }
+    }
+
+    /** "No estoy en la lista": se crea un participante con el nombre elegido y se vincula a mi cuenta. */
+    fun joinAsNewParticipant(name: String) {
         if (sharingState.value.isLinkingIdentity) return
         sharingState.update { it.copy(isLinkingIdentity = true, identityError = null) }
 
         viewModelScope.launch {
             val app = getApplication<Application>()
             val error = try {
-                when (
-                    val result = groupRepository.addParticipant(
-                        groupId,
-                        sharingRepository.myDisplayName()
-                    )
-                ) {
+                when (val result = groupRepository.addParticipant(groupId, name)) {
                     is AddParticipantResult.Added -> {
                         sharingRepository.linkMeToParticipant(groupId, result.participant.id)
                         null
                     }
+
+                    AddParticipantResult.InvalidName ->
+                        app.getString(R.string.group_participant_name_required)
 
                     AddParticipantResult.DuplicateParticipant ->
                         app.getString(R.string.group_participant_duplicate)
