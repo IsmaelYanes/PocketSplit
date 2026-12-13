@@ -77,7 +77,7 @@ class FinanceViewModel(
     val transactionEntryState: StateFlow<TransactionEntryState> =
         _transactionEntryState.asStateFlow()
 
-    fun addTransaction(amountText: String, type: CategoryType, description: String) {
+    fun addTransaction(amountText: String, type: CategoryType, description: String, category: String = "General") {
         if (_transactionEntryState.value.isSaving) return
 
         val amountCents = EuroAmountParser.parseToCents(amountText)
@@ -107,7 +107,8 @@ class FinanceViewModel(
                     financeId = financeId,
                     amountCents = amountCents,
                     type = type,
-                    description = trimmedDescription
+                    description = trimmedDescription,
+                    category = category
                 )
                 _transactionEntryState.value = TransactionEntryState(succeeded = true)
             } catch (error: IllegalArgumentException) {
@@ -122,6 +123,61 @@ class FinanceViewModel(
                     )
                 )
             }
+        }
+    }
+
+    fun updateTransaction(transactionId: String, amountText: String, type: CategoryType, description: String, category: String) {
+        if (_transactionEntryState.value.isSaving) return
+
+        val amountCents = EuroAmountParser.parseToCents(amountText)
+        if (amountCents == null || amountCents <= 0) {
+            _transactionEntryState.value = TransactionEntryState(
+                errorMessage = getApplication<Application>().getString(
+                    R.string.finance_amount_invalid
+                )
+            )
+            return
+        }
+
+        val trimmedDescription = description.trim()
+        if (trimmedDescription.isEmpty()) {
+            _transactionEntryState.value = TransactionEntryState(
+                errorMessage = getApplication<Application>().getString(
+                    R.string.finance_description_required
+                )
+            )
+            return
+        }
+
+        _transactionEntryState.value = TransactionEntryState(isSaving = true)
+        viewModelScope.launch {
+            try {
+                transactionRepository.update(
+                    transactionId = transactionId,
+                    amountCents = amountCents,
+                    type = type,
+                    description = trimmedDescription,
+                    category = category
+                )
+                _transactionEntryState.value = TransactionEntryState(succeeded = true)
+            } catch (error: IllegalArgumentException) {
+                _transactionEntryState.value = TransactionEntryState(
+                    errorMessage = error.message
+                        ?: getApplication<Application>().getString(R.string.finance_invalid_data)
+                )
+            } catch (_: SQLiteException) {
+                _transactionEntryState.value = TransactionEntryState(
+                    errorMessage = getApplication<Application>().getString(
+                        R.string.finance_transaction_save_error
+                    )
+                )
+            }
+        }
+    }
+
+    fun generateSimulationData() {
+        viewModelScope.launch {
+            transactionRepository.generateSimulationData(financeId)
         }
     }
 

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "180366726515",
+    "project_id": "pocketsplit-fcdd3",
+    "storage_bucket": "pocketsplit-fcdd3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:180366726515:android:6d6815763319040476e106",
+        "android_client_info": {
+          "package_name": "com.develop.pocketsplit"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDUXzw_ymFwlIrLhDHbCuOpQWm4VZeqM6I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

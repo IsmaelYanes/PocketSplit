@@ -1,5 +1,6 @@
 package com.develop.pocketsplit.ui.screen
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,6 +75,7 @@ fun FinanceScreen(
     var showRename by rememberSaveable { mutableStateOf(false) }
     var showDelete by rememberSaveable { mutableStateOf(false) }
     var showTransactionDialog by rememberSaveable { mutableStateOf(false) }
+    var editingTransaction by remember { mutableStateOf<FinanceTransaction?>(null) }
 
     if (finance?.isGroup == true) {
         GroupFinanceScreen(modifier = modifier, onBack = onBack)
@@ -83,6 +85,7 @@ fun FinanceScreen(
     LaunchedEffect(transactionEntryState.succeeded) {
         if (transactionEntryState.succeeded) {
             showTransactionDialog = false
+            editingTransaction = null
             viewModel.resetTransactionEntryState()
         }
     }
@@ -183,6 +186,7 @@ fun FinanceScreen(
             )
             FloatingActionButton(
                 onClick = {
+                    editingTransaction = null
                     viewModel.resetTransactionEntryState()
                     showTransactionDialog = true
                 },
@@ -203,7 +207,14 @@ fun FinanceScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(transactions, key = { it.id }) { transaction ->
-                    TransactionRow(transaction)
+                    TransactionRow(
+                        transaction = transaction,
+                        onClick = {
+                            editingTransaction = transaction
+                            viewModel.resetTransactionEntryState()
+                            showTransactionDialog = true
+                        }
+                    )
                 }
             }
         }
@@ -211,14 +222,23 @@ fun FinanceScreen(
 
     if (showTransactionDialog) {
         IndividualTransactionDialog(
+            transactionToEdit = editingTransaction,
             isSaving = transactionEntryState.isSaving,
             errorMessage = transactionEntryState.errorMessage,
             onDismiss = {
                 showTransactionDialog = false
+                editingTransaction = null
                 viewModel.resetTransactionEntryState()
             },
             onInputChanged = viewModel::clearTransactionEntryError,
-            onSubmit = viewModel::addTransaction
+            onSubmit = { amountText, type, description, category ->
+                val editing = editingTransaction
+                if (editing != null) {
+                    viewModel.updateTransaction(editing.id, amountText, type, description, category)
+                } else {
+                    viewModel.addTransaction(amountText, type, description, category)
+                }
+            }
         )
     }
 
@@ -288,7 +308,7 @@ private fun EmptyTransactionsState(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun TransactionRow(transaction: FinanceTransaction) {
+private fun TransactionRow(transaction: FinanceTransaction, onClick: () -> Unit) {
     val isIncome = transaction.type == CategoryType.INCOME
     val tint = if (isIncome) {
         MaterialTheme.colorScheme.tertiary
@@ -298,7 +318,9 @@ private fun TransactionRow(transaction: FinanceTransaction) {
     val amountPrefix = if (isIncome) "+" else "−"
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
@@ -346,7 +368,7 @@ private fun TransactionRow(transaction: FinanceTransaction) {
                     style = MaterialTheme.typography.titleSmall
                 )
                 Text(
-                    text = formatTransactionDate(transaction.date),
+                    text = "${transaction.category} • ${formatTransactionDate(transaction.date)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
