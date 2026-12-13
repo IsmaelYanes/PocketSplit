@@ -52,6 +52,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.develop.pocketsplit.R
 import com.develop.pocketsplit.model.CategoryType
 import com.develop.pocketsplit.model.FinanceTransaction
+import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,7 +62,7 @@ fun IndividualTransactionDialog(
     errorMessage: String?,
     onDismiss: () -> Unit,
     onInputChanged: () -> Unit,
-    onSubmit: (amountText: String, type: CategoryType, description: String, category: String) -> Unit
+    onSubmit: (amountText: String, type: CategoryType, description: String, category: String, date: String) -> Unit
 ) {
     val isEditing = transactionToEdit != null
     var description by remember { mutableStateOf(transactionToEdit?.description.orEmpty()) }
@@ -71,6 +72,7 @@ fun IndividualTransactionDialog(
         ) 
     }
     var selectedType by remember { mutableStateOf(transactionToEdit?.type ?: CategoryType.EXPENSE) }
+    var dateText by remember { mutableStateOf(transactionToEdit?.date ?: LocalDate.now().toString()) }
 
     val incomeCategories = listOf("Salario / Ingresos", "Inversiones", "Regalos", "Otros")
     val expenseCategories = listOf("Alimentación", "Transporte", "Entretenimiento", "Vivienda", "Servicios", "Salud", "Educación", "Otros")
@@ -136,7 +138,7 @@ fun IndividualTransactionDialog(
                         style = MaterialTheme.typography.titleSmall
                     )
 
-                    // Sliding / Toggle Segmented Button for Type (Income vs Expense)
+                    // Sliding Toggle Segmented Button for Type (Income vs Expense)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -225,6 +227,19 @@ fun IndividualTransactionDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
 
+                    OutlinedTextField(
+                        value = dateText,
+                        onValueChange = {
+                            dateText = it
+                            onInputChanged()
+                        },
+                        label = { Text("Fecha (AAAA-MM-DD)") },
+                        placeholder = { Text(LocalDate.now().toString()) },
+                        singleLine = true,
+                        enabled = !isSaving,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
                     ExposedDropdownMenuBox(
                         expanded = categoryExpanded,
                         onExpandedChange = { if (!isSaving) categoryExpanded = !categoryExpanded },
@@ -283,7 +298,13 @@ fun IndividualTransactionDialog(
                 Button(
                     onClick = {
                         val finalCategory = if (selectedCategory == "Otros") customCategoryText.trim().ifBlank { "Otros" } else selectedCategory
-                        onSubmit(amountText, selectedType, description, finalCategory)
+                        onSubmit(
+                            amountText,
+                            selectedType,
+                            description,
+                            finalCategory,
+                            dateText.ifBlank { LocalDate.now().toString() }
+                        )
                     },
                     enabled = !isSaving,
                     modifier = Modifier

@@ -39,6 +39,9 @@ interface FinanceTransactionDao {
     @Query("SELECT * FROM finance_transactions WHERE id = :id")
     suspend fun getById(id: String): FinanceTransaction?
 
+    @Query("DELETE FROM finance_transactions WHERE id = :id")
+    suspend fun deleteById(id: String)
+
     /** Los movimientos son inmutables: si ya existe localmente, se conserva la fila local. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAllIgnoring(transactions: List<FinanceTransaction>)

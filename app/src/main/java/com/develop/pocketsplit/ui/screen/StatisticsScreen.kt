@@ -59,6 +59,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.develop.pocketsplit.R
 import com.develop.pocketsplit.model.CategoryType
 import com.develop.pocketsplit.model.FinanceTransaction
+import com.develop.pocketsplit.ui.viewmodel.AmountCompareType
 import com.develop.pocketsplit.ui.viewmodel.CategoryBreakdown
 import com.develop.pocketsplit.ui.viewmodel.PeriodBreakdown
 import com.develop.pocketsplit.ui.viewmodel.StatisticsViewModel
@@ -80,20 +81,25 @@ fun StatisticsScreen(
     val selectedFinanceId by viewModel.selectedFinanceId.collectAsStateWithLifecycle()
     val selectedType by viewModel.selectedType.collectAsStateWithLifecycle()
     val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
+    val selectedMonth by viewModel.selectedMonth.collectAsStateWithLifecycle()
+    val exactDate by viewModel.exactDate.collectAsStateWithLifecycle()
+    val startDate by viewModel.startDate.collectAsStateWithLifecycle()
+    val endDate by viewModel.endDate.collectAsStateWithLifecycle()
+    val amountCompareType by viewModel.amountCompareType.collectAsStateWithLifecycle()
+    val amountThresholdText by viewModel.amountThresholdText.collectAsStateWithLifecycle()
 
     var selectedTab by remember { mutableStateOf(0) } // 0: Resumen, 1: Evolución, 2: Comparativa
 
     var accountExpanded by remember { mutableStateOf(false) }
     var categoryExpanded by remember { mutableStateOf(false) }
+    var monthExpanded by remember { mutableStateOf(false) }
 
     val selectedFinanceName = finances.find { it.id == selectedFinanceId }?.name ?: "Todas las cuentas"
 
-    val incomeCategories = listOf("Salario / Ingresos", "Inversiones", "Regalos", "Otros")
-    val expenseCategories = listOf("Alimentación", "Transporte", "Entretenimiento", "Vivienda", "Servicios", "Salud", "Educación", "Otros")
     val availableCategories = when (selectedType) {
-        CategoryType.INCOME -> incomeCategories
-        CategoryType.EXPENSE -> expenseCategories
-        null -> incomeCategories + expenseCategories
+        CategoryType.INCOME -> state.incomeCategories
+        CategoryType.EXPENSE -> state.expenseCategories
+        null -> (state.expenseCategories + state.incomeCategories).distinct()
     }
 
     Column(
@@ -152,10 +158,18 @@ fun StatisticsScreen(
                 state = state,
                 selectedType = selectedType,
                 selectedCategory = selectedCategory,
+                selectedMonth = selectedMonth,
+                exactDate = exactDate,
+                startDate = startDate,
+                endDate = endDate,
+                amountCompareType = amountCompareType,
+                amountThresholdText = amountThresholdText,
                 accountExpanded = accountExpanded,
                 onAccountExpandedChange = { accountExpanded = it },
                 categoryExpanded = categoryExpanded,
                 onCategoryExpandedChange = { categoryExpanded = it },
+                monthExpanded = monthExpanded,
+                onMonthExpandedChange = { monthExpanded = it },
                 selectedFinanceName = selectedFinanceName,
                 availableCategories = availableCategories,
                 viewModel = viewModel
@@ -173,10 +187,18 @@ private fun SummaryTab(
     state: com.develop.pocketsplit.ui.viewmodel.StatisticsUiState,
     selectedType: CategoryType?,
     selectedCategory: String?,
+    selectedMonth: String?,
+    exactDate: String?,
+    startDate: String?,
+    endDate: String?,
+    amountCompareType: AmountCompareType,
+    amountThresholdText: String,
     accountExpanded: Boolean,
     onAccountExpandedChange: (Boolean) -> Unit,
     categoryExpanded: Boolean,
     onCategoryExpandedChange: (Boolean) -> Unit,
+    monthExpanded: Boolean,
+    onMonthExpandedChange: (Boolean) -> Unit,
     selectedFinanceName: String,
     availableCategories: List<String>,
     viewModel: StatisticsViewModel
@@ -187,6 +209,7 @@ private fun SummaryTab(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Account Filter
                 ExposedDropdownMenuBox(
                     expanded = accountExpanded,
                     onExpandedChange = onAccountExpandedChange,
@@ -226,6 +249,7 @@ private fun SummaryTab(
                     }
                 }
 
+                // Type Filter Chips
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -250,6 +274,7 @@ private fun SummaryTab(
                     )
                 }
 
+                // Category Filter
                 ExposedDropdownMenuBox(
                     expanded = categoryExpanded,
                     onExpandedChange = onCategoryExpandedChange,
@@ -287,6 +312,114 @@ private fun SummaryTab(
                             )
                         }
                     }
+                }
+
+                // Month / Period Filter Dropdown
+                ExposedDropdownMenuBox(
+                    expanded = monthExpanded,
+                    onExpandedChange = onMonthExpandedChange,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedTextField(
+                        value = selectedMonth ?: "Todos los meses / periodos",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Filtrar por Mes / Periodo") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = monthExpanded) },
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = monthExpanded,
+                        onDismissRequest = { onMonthExpandedChange(false) }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Todos los periodos") },
+                            onClick = {
+                                viewModel.selectMonth(null)
+                                onMonthExpandedChange(false)
+                            }
+                        )
+                        state.monthlyEvolution.forEach { period ->
+                            DropdownMenuItem(
+                                text = { Text(period.periodKey) },
+                                onClick = {
+                                    viewModel.selectMonth(period.periodKey)
+                                    onMonthExpandedChange(false)
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // Exact Date & Date Range filters
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = exactDate.orEmpty(),
+                        onValueChange = { viewModel.setExactDate(it.ifBlank { null }) },
+                        label = { Text("Día exacto (AAAA-MM-DD)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = startDate.orEmpty(),
+                        onValueChange = { viewModel.setDateRange(it.ifBlank { null }, endDate) },
+                        label = { Text("Desde (AAAA-MM-DD)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = endDate.orEmpty(),
+                        onValueChange = { viewModel.setDateRange(startDate, it.ifBlank { null }) },
+                        label = { Text("Hasta (AAAA-MM-DD)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Amount condition filter (Greater / Less than)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = amountCompareType == AmountCompareType.NONE,
+                        onClick = { viewModel.setAmountFilter(AmountCompareType.NONE, "") },
+                        label = { Text("Sin filtro importe") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = amountCompareType == AmountCompareType.GREATER_THAN,
+                        onClick = { viewModel.setAmountFilter(AmountCompareType.GREATER_THAN, amountThresholdText) },
+                        label = { Text("Mayor que (>€)") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = amountCompareType == AmountCompareType.LESS_THAN,
+                        onClick = { viewModel.setAmountFilter(AmountCompareType.LESS_THAN, amountThresholdText) },
+                        label = { Text("Menor que (<€)") },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                if (amountCompareType != AmountCompareType.NONE) {
+                    OutlinedTextField(
+                        value = amountThresholdText,
+                        onValueChange = { viewModel.setAmountFilter(amountCompareType, it) },
+                        label = { Text("Importe umbral (€)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
@@ -571,7 +704,6 @@ private fun EvolutionTab(state: com.develop.pocketsplit.ui.viewmodel.StatisticsU
                 }
             }
         } else {
-            // Stock-market style line chart for income vs expenses
             item {
                 StockLineChart(periods = periods)
             }
@@ -788,7 +920,6 @@ private fun PeriodBreakdownCard(period: PeriodBreakdown) {
 private fun ComparisonTab(state: com.develop.pocketsplit.ui.viewmodel.StatisticsUiState) {
     var comparisonType by remember { mutableStateOf(0) } // 0: Periodos, 1: Categorías, 2: Cuentas
 
-    // Explicit selection states (nothing shown until user selects both items)
     var selectedPeriodKey1 by remember { mutableStateOf<String?>(null) }
     var selectedPeriodKey2 by remember { mutableStateOf<String?>(null) }
     var period1Expanded by remember { mutableStateOf(false) }
@@ -803,6 +934,8 @@ private fun ComparisonTab(state: com.develop.pocketsplit.ui.viewmodel.Statistics
     var selectedFinance2 by remember { mutableStateOf<com.develop.pocketsplit.model.Finance?>(null) }
     var fin1Expanded by remember { mutableStateOf(false) }
     var fin2Expanded by remember { mutableStateOf(false) }
+
+    val allCategories = (state.expenseCategories + state.incomeCategories).distinct()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -838,7 +971,7 @@ private fun ComparisonTab(state: com.develop.pocketsplit.ui.viewmodel.Statistics
             0 -> {
                 item {
                     Text(
-                        text = "Selecciona dos periodos (meses/años) a comparar:",
+                        text = "Selecciona dos periodos (meses) a comparar:",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -948,10 +1081,10 @@ private fun ComparisonTab(state: com.develop.pocketsplit.ui.viewmodel.Statistics
                                 modifier = Modifier.menuAnchor()
                             )
                             ExposedDropdownMenu(expanded = cat1Expanded, onDismissRequest = { cat1Expanded = false }) {
-                                state.expenseByCategory.forEach { b ->
+                                allCategories.forEach { cat ->
                                     DropdownMenuItem(
-                                        text = { Text(b.category) },
-                                        onClick = { selectedCategory1 = b.category; cat1Expanded = false }
+                                        text = { Text(cat) },
+                                        onClick = { selectedCategory1 = cat; cat1Expanded = false }
                                     )
                                 }
                             }
@@ -971,10 +1104,10 @@ private fun ComparisonTab(state: com.develop.pocketsplit.ui.viewmodel.Statistics
                                 modifier = Modifier.menuAnchor()
                             )
                             ExposedDropdownMenu(expanded = cat2Expanded, onDismissRequest = { cat2Expanded = false }) {
-                                state.expenseByCategory.forEach { b ->
+                                allCategories.forEach { cat ->
                                     DropdownMenuItem(
-                                        text = { Text(b.category) },
-                                        onClick = { selectedCategory2 = b.category; cat2Expanded = false }
+                                        text = { Text(cat) },
+                                        onClick = { selectedCategory2 = cat; cat2Expanded = false }
                                     )
                                 }
                             }
@@ -983,31 +1116,28 @@ private fun ComparisonTab(state: com.develop.pocketsplit.ui.viewmodel.Statistics
                 }
 
                 if (selectedCategory1 != null && selectedCategory2 != null) {
-                    val b1 = state.expenseByCategory.find { it.category == selectedCategory1 }
-                    val b2 = state.expenseByCategory.find { it.category == selectedCategory2 }
+                    val txs1 = state.allTransactions.filter { it.category == selectedCategory1 }
+                    val txs2 = state.allTransactions.filter { it.category == selectedCategory2 }
+
+                    val inc1 = txs1.filter { it.type == CategoryType.INCOME }.sumOf { it.amountCents }
+                    val exp1 = txs1.filter { it.type == CategoryType.EXPENSE }.sumOf { it.amountCents }
+                    val net1 = inc1 - exp1
+
+                    val inc2 = txs2.filter { it.type == CategoryType.INCOME }.sumOf { it.amountCents }
+                    val exp2 = txs2.filter { it.type == CategoryType.EXPENSE }.sumOf { it.amountCents }
+                    val net2 = inc2 - exp2
+
                     item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(text = selectedCategory1.orEmpty(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                                    Text(text = selectedCategory2.orEmpty(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
-                                }
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(text = EuroCurrencyFormatter.formatCents(b1?.amountCents ?: 0L), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                                    Text(text = EuroCurrencyFormatter.formatCents(b2?.amountCents ?: 0L), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                                }
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(text = "${b1?.count ?: 0} movimientos", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(text = "${b2?.count ?: 0} movimientos", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
+                        SideBySideCategoryComparisonCard(
+                            title1 = selectedCategory1.orEmpty(),
+                            title2 = selectedCategory2.orEmpty(),
+                            income1 = inc1,
+                            income2 = inc2,
+                            expense1 = exp1,
+                            expense2 = exp2,
+                            net1 = net1,
+                            net2 = net2
+                        )
                     }
                 } else {
                     item {
@@ -1079,25 +1209,32 @@ private fun ComparisonTab(state: com.develop.pocketsplit.ui.viewmodel.Statistics
                 }
 
                 if (selectedFinance1 != null && selectedFinance2 != null) {
+                    val txs1 = state.allTransactions.filter { it.financeId == selectedFinance1!!.id }
+                    val txs2 = state.allTransactions.filter { it.financeId == selectedFinance2!!.id }
+
+                    val inc1 = txs1.filter { it.type == CategoryType.INCOME }.sumOf { it.amountCents }
+                    val exp1 = txs1.filter { it.type == CategoryType.EXPENSE }.sumOf { it.amountCents }
+                    val net1 = selectedFinance1!!.openingBalanceCents + inc1 - exp1
+
+                    val inc2 = txs2.filter { it.type == CategoryType.INCOME }.sumOf { it.amountCents }
+                    val exp2 = txs2.filter { it.type == CategoryType.EXPENSE }.sumOf { it.amountCents }
+                    val net2 = selectedFinance2!!.openingBalanceCents + inc2 - exp2
+
                     item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(text = selectedFinance1!!.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                                    Text(text = selectedFinance2!!.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
-                                }
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(text = "Saldo Inicial: ${EuroCurrencyFormatter.formatCents(selectedFinance1!!.openingBalanceCents)}", style = MaterialTheme.typography.bodySmall)
-                                    Text(text = "Saldo Inicial: ${EuroCurrencyFormatter.formatCents(selectedFinance2!!.openingBalanceCents)}", style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                        }
+                        SideBySideFinanceComparisonCard(
+                            title1 = selectedFinance1!!.name,
+                            title2 = selectedFinance2!!.name,
+                            opening1 = selectedFinance1!!.openingBalanceCents,
+                            opening2 = selectedFinance2!!.openingBalanceCents,
+                            income1 = inc1,
+                            income2 = inc2,
+                            expense1 = exp1,
+                            expense2 = exp2,
+                            net1 = net1,
+                            net2 = net2,
+                            count1 = txs1.size,
+                            count2 = txs2.size
+                        )
                     }
                 } else {
                     item {
@@ -1147,6 +1284,100 @@ private fun SideBySideComparisonCard(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(text = "Neto: " + EuroCurrencyFormatter.formatCents(net1), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
                 Text(text = "Neto: " + EuroCurrencyFormatter.formatCents(net2), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SideBySideCategoryComparisonCard(
+    title1: String,
+    title2: String,
+    income1: Long,
+    income2: Long,
+    expense1: Long,
+    expense2: Long,
+    net1: Long,
+    net2: Long
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(text = title1, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text(text = title2, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(text = "Ingresos: +" + EuroCurrencyFormatter.formatCents(income1), style = MaterialTheme.typography.bodySmall)
+                Text(text = "Ingresos: +" + EuroCurrencyFormatter.formatCents(income2), style = MaterialTheme.typography.bodySmall)
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(text = "Gastos: −" + EuroCurrencyFormatter.formatCents(expense1), style = MaterialTheme.typography.bodySmall)
+                Text(text = "Gastos: −" + EuroCurrencyFormatter.formatCents(expense2), style = MaterialTheme.typography.bodySmall)
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(text = "Balance: " + EuroCurrencyFormatter.formatCents(net1), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                Text(text = "Balance: " + EuroCurrencyFormatter.formatCents(net2), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SideBySideFinanceComparisonCard(
+    title1: String,
+    title2: String,
+    opening1: Long,
+    opening2: Long,
+    income1: Long,
+    income2: Long,
+    expense1: Long,
+    expense2: Long,
+    net1: Long,
+    net2: Long,
+    count1: Int,
+    count2: Int
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(text = title1, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text(text = title2, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(text = "Saldo Inicial: " + EuroCurrencyFormatter.formatCents(opening1), style = MaterialTheme.typography.bodySmall)
+                Text(text = "Saldo Inicial: " + EuroCurrencyFormatter.formatCents(opening2), style = MaterialTheme.typography.bodySmall)
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(text = "Gastos: −" + EuroCurrencyFormatter.formatCents(expense1), style = MaterialTheme.typography.bodySmall)
+                Text(text = "Gastos: −" + EuroCurrencyFormatter.formatCents(expense2), style = MaterialTheme.typography.bodySmall)
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(text = "Ingresos: +" + EuroCurrencyFormatter.formatCents(income1), style = MaterialTheme.typography.bodySmall)
+                Text(text = "Ingresos: +" + EuroCurrencyFormatter.formatCents(income2), style = MaterialTheme.typography.bodySmall)
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(text = "Balance: " + EuroCurrencyFormatter.formatCents(net1), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                Text(text = "Balance: " + EuroCurrencyFormatter.formatCents(net2), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(text = "Nº movimientos: $count1", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(text = "Nº movimientos: $count2", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

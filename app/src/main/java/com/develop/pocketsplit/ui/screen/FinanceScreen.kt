@@ -19,12 +19,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
@@ -76,6 +75,7 @@ fun FinanceScreen(
     var showDelete by rememberSaveable { mutableStateOf(false) }
     var showTransactionDialog by rememberSaveable { mutableStateOf(false) }
     var editingTransaction by remember { mutableStateOf<FinanceTransaction?>(null) }
+    var transactionToDelete by remember { mutableStateOf<FinanceTransaction?>(null) }
 
     if (finance?.isGroup == true) {
         GroupFinanceScreen(modifier = modifier, onBack = onBack)
@@ -213,6 +213,9 @@ fun FinanceScreen(
                             editingTransaction = transaction
                             viewModel.resetTransactionEntryState()
                             showTransactionDialog = true
+                        },
+                        onDelete = {
+                            transactionToDelete = transaction
                         }
                     )
                 }
@@ -231,13 +234,26 @@ fun FinanceScreen(
                 viewModel.resetTransactionEntryState()
             },
             onInputChanged = viewModel::clearTransactionEntryError,
-            onSubmit = { amountText, type, description, category ->
+            onSubmit = { amountText, type, description, category, date ->
                 val editing = editingTransaction
                 if (editing != null) {
-                    viewModel.updateTransaction(editing.id, amountText, type, description, category)
+                    viewModel.updateTransaction(editing.id, amountText, type, description, category, date)
                 } else {
-                    viewModel.addTransaction(amountText, type, description, category)
+                    viewModel.addTransaction(amountText, type, description, category, date)
                 }
+            }
+        )
+    }
+
+    val delTx = transactionToDelete
+    if (delTx != null) {
+        ConfirmDeleteDialog(
+            title = "Eliminar movimiento",
+            message = "¿Quieres eliminar «${delTx.description}»? Esta acción no se puede deshacer.",
+            onDismiss = { transactionToDelete = null },
+            onConfirm = {
+                viewModel.deleteTransaction(delTx.id)
+                transactionToDelete = null
             }
         )
     }
@@ -308,7 +324,11 @@ private fun EmptyTransactionsState(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun TransactionRow(transaction: FinanceTransaction, onClick: () -> Unit) {
+private fun TransactionRow(
+    transaction: FinanceTransaction,
+    onClick: () -> Unit,
+    onDelete: () -> Unit
+) {
     val isIncome = transaction.type == CategoryType.INCOME
     val tint = if (isIncome) {
         MaterialTheme.colorScheme.tertiary
@@ -379,6 +399,14 @@ private fun TransactionRow(transaction: FinanceTransaction, onClick: () -> Unit)
                 fontWeight = FontWeight.SemiBold,
                 color = tint
             )
+            IconButton(onClick = onDelete) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = "Eliminar",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }

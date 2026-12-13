@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 class FinanceViewModel(
     application: Application,
@@ -77,7 +78,7 @@ class FinanceViewModel(
     val transactionEntryState: StateFlow<TransactionEntryState> =
         _transactionEntryState.asStateFlow()
 
-    fun addTransaction(amountText: String, type: CategoryType, description: String, category: String = "General") {
+    fun addTransaction(amountText: String, type: CategoryType, description: String, category: String = "General", date: String = LocalDate.now().toString()) {
         if (_transactionEntryState.value.isSaving) return
 
         val amountCents = EuroAmountParser.parseToCents(amountText)
@@ -108,7 +109,8 @@ class FinanceViewModel(
                     amountCents = amountCents,
                     type = type,
                     description = trimmedDescription,
-                    category = category
+                    category = category,
+                    date = date
                 )
                 _transactionEntryState.value = TransactionEntryState(succeeded = true)
             } catch (error: IllegalArgumentException) {
@@ -126,7 +128,7 @@ class FinanceViewModel(
         }
     }
 
-    fun updateTransaction(transactionId: String, amountText: String, type: CategoryType, description: String, category: String) {
+    fun updateTransaction(transactionId: String, amountText: String, type: CategoryType, description: String, category: String, date: String) {
         if (_transactionEntryState.value.isSaving) return
 
         val amountCents = EuroAmountParser.parseToCents(amountText)
@@ -157,7 +159,8 @@ class FinanceViewModel(
                     amountCents = amountCents,
                     type = type,
                     description = trimmedDescription,
-                    category = category
+                    category = category,
+                    date = date
                 )
                 _transactionEntryState.value = TransactionEntryState(succeeded = true)
             } catch (error: IllegalArgumentException) {
@@ -203,6 +206,14 @@ class FinanceViewModel(
         viewModelScope.launch {
             financeRepository.deleteFinance(financeId)
             onDeleted()
+        }
+    }
+
+    fun deleteTransaction(transactionId: String) {
+        viewModelScope.launch {
+            try {
+                transactionRepository.delete(transactionId)
+            } catch (_: SQLiteException) {}
         }
     }
 }

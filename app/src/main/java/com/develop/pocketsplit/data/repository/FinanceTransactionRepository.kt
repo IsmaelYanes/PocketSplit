@@ -28,7 +28,8 @@ class FinanceTransactionRepository(
         amountCents: Long,
         type: CategoryType,
         description: String,
-        category: String = "General"
+        category: String = "General",
+        date: String = LocalDate.now().toString()
     ) {
         require(financeId.isNotBlank()) { "La cuenta debe existir" }
         require(amountCents > 0) { "El importe debe ser positivo" }
@@ -43,6 +44,7 @@ class FinanceTransactionRepository(
                 type = type,
                 description = trimmedDescription,
                 category = category.ifBlank { "General" },
+                date = date.ifBlank { LocalDate.now().toString() },
                 ownerId = owner.current()
             )
         )
@@ -54,7 +56,8 @@ class FinanceTransactionRepository(
         amountCents: Long,
         type: CategoryType,
         description: String,
-        category: String
+        category: String,
+        date: String
     ) {
         require(amountCents > 0) { "El importe debe ser positivo" }
         val trimmedDescription = description.trim()
@@ -67,9 +70,15 @@ class FinanceTransactionRepository(
                 type = type,
                 description = trimmedDescription,
                 category = category.ifBlank { "General" },
+                date = date.ifBlank { existing.date },
                 syncState = SyncState.PENDING
             )
         )
+        syncTrigger.requestSync()
+    }
+
+    suspend fun delete(transactionId: String) {
+        transactionDao.deleteById(transactionId)
         syncTrigger.requestSync()
     }
 
