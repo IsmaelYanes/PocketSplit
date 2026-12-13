@@ -16,6 +16,14 @@ interface FinanceTransactionDao {
     fun observeByFinanceId(financeId: String): Flow<List<FinanceTransaction>>
 
     @Query(
+        "SELECT t.* FROM finance_transactions t " +
+                "INNER JOIN finances f ON f.id = t.financeId " +
+                "WHERE t.ownerId = :ownerId AND f.deleted = 0 " +
+                "ORDER BY t.createdAt DESC, t.rowid DESC"
+    )
+    fun observeAllByOwner(ownerId: String): Flow<List<FinanceTransaction>>
+
+    @Query(
         "SELECT COALESCE(SUM(CASE WHEN type = 'INCOME' " +
                 "THEN amountCents ELSE -amountCents END), 0) " +
                 "FROM finance_transactions WHERE financeId = :financeId"
@@ -24,6 +32,15 @@ interface FinanceTransactionDao {
 
     @Insert
     suspend fun insert(transaction: FinanceTransaction)
+
+    @androidx.room.Update
+    suspend fun update(transaction: FinanceTransaction)
+
+    @Query("SELECT * FROM finance_transactions WHERE id = :id")
+    suspend fun getById(id: String): FinanceTransaction?
+
+    @Query("DELETE FROM finance_transactions WHERE id = :id")
+    suspend fun deleteById(id: String)
 
     /** Los movimientos son inmutables: si ya existe localmente, se conserva la fila local. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)

@@ -1,5 +1,6 @@
 package com.develop.pocketsplit.ui.screen
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,12 +19,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
@@ -74,6 +74,8 @@ fun FinanceScreen(
     var showRename by rememberSaveable { mutableStateOf(false) }
     var showDelete by rememberSaveable { mutableStateOf(false) }
     var showTransactionDialog by rememberSaveable { mutableStateOf(false) }
+    var editingTransaction by remember { mutableStateOf<FinanceTransaction?>(null) }
+    var transactionToDelete by remember { mutableStateOf<FinanceTransaction?>(null) }
 
     if (finance?.isGroup == true) {
         GroupFinanceScreen(modifier = modifier, onBack = onBack)
@@ -83,6 +85,7 @@ fun FinanceScreen(
     LaunchedEffect(transactionEntryState.succeeded) {
         if (transactionEntryState.succeeded) {
             showTransactionDialog = false
+            editingTransaction = null
             viewModel.resetTransactionEntryState()
         }
     }
@@ -183,6 +186,7 @@ fun FinanceScreen(
             )
             FloatingActionButton(
                 onClick = {
+                    editingTransaction = null
                     viewModel.resetTransactionEntryState()
                     showTransactionDialog = true
                 },
@@ -203,7 +207,17 @@ fun FinanceScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(transactions, key = { it.id }) { transaction ->
-                    TransactionRow(transaction)
+                    TransactionRow(
+                        transaction = transaction,
+                        onClick = {
+                            editingTransaction = transaction
+                            viewModel.resetTransactionEntryState()
+                            showTransactionDialog = true
+                        },
+                        onDelete = {
+                            transactionToDelete = transaction
+                        }
+                    )
                 }
             }
         }
@@ -211,14 +225,36 @@ fun FinanceScreen(
 
     if (showTransactionDialog) {
         IndividualTransactionDialog(
+            transactionToEdit = editingTransaction,
             isSaving = transactionEntryState.isSaving,
             errorMessage = transactionEntryState.errorMessage,
             onDismiss = {
                 showTransactionDialog = false
+                editingTransaction = null
                 viewModel.resetTransactionEntryState()
             },
             onInputChanged = viewModel::clearTransactionEntryError,
-            onSubmit = viewModel::addTransaction
+            onSubmit = { amountText, type, description, category, date ->
+                val editing = editingTransaction
+                if (editing != null) {
+                    viewModel.updateTransaction(editing.id, amountText, type, description, category, date)
+                } else {
+                    viewModel.addTransaction(amountText, type, description, category, date)
+                }
+            }
+        )
+    }
+
+    val delTx = transactionToDelete
+    if (delTx != null) {
+        ConfirmDeleteDialog(
+            title = "Eliminar movimiento",
+            message = "¿Quieres eliminar «${delTx.description}»? Esta acción no se puede deshacer.",
+            onDismiss = { transactionToDelete = null },
+            onConfirm = {
+                viewModel.deleteTransaction(delTx.id)
+                transactionToDelete = null
+            }
         )
     }
 
@@ -288,7 +324,11 @@ private fun EmptyTransactionsState(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun TransactionRow(transaction: FinanceTransaction) {
+private fun TransactionRow(
+    transaction: FinanceTransaction,
+    onClick: () -> Unit,
+    onDelete: () -> Unit
+) {
     val isIncome = transaction.type == CategoryType.INCOME
     val tint = if (isIncome) {
         MaterialTheme.colorScheme.tertiary
@@ -298,7 +338,9 @@ private fun TransactionRow(transaction: FinanceTransaction) {
     val amountPrefix = if (isIncome) "+" else "−"
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
@@ -346,7 +388,7 @@ private fun TransactionRow(transaction: FinanceTransaction) {
                     style = MaterialTheme.typography.titleSmall
                 )
                 Text(
-                    text = formatTransactionDate(transaction.date),
+                    text = "${transaction.category} • ${formatTransactionDate(transaction.date)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -357,6 +399,14 @@ private fun TransactionRow(transaction: FinanceTransaction) {
                 fontWeight = FontWeight.SemiBold,
                 color = tint
             )
+            IconButton(onClick = onDelete) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = "Eliminar",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }
