@@ -5,6 +5,7 @@
 > **PocketSplit** es una aplicación móvil nativa desarrollada en Kotlin y Jetpack Compose para Android cuyo cometido es simplificar el control de las finanzas personales y compartidas, permitiendo a los usuarios registrar ingresos y gastos, categorizar transacciones (con soporte para categorías personalizadas), monitorizar balances en tiempo real con saldo inicial, visualizar estadísticas bursátiles avanzadas y gestionar grupos de gastos compartidos con liquidaciones automáticas.
 
 **Desarrollada por:**
+- Néstor Lucas Déniz González
 - Ismael Pérez Yanes
 
 Este proyecto se ha desarrollado siguiendo estrictamente el patrón arquitectónico **MVVM (Model-View-ViewModel)**, arquitectura limpia offline-first, persistencia robusta con Room, sincronización en la nube con Firebase (Authentication y Cloud Firestore), y altos estándares de accesibilidad y diseño Material 3.
