@@ -1,6 +1,5 @@
 package com.develop.pocketsplit.ui.screen
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +19,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -224,7 +224,7 @@ fun FinanceScreen(
                     ) { transaction ->
                         TransactionRow(
                             transaction = transaction,
-                            onClick = {
+                            onEdit = {
                                 editingTransaction = transaction
                                 viewModel.resetTransactionEntryState()
                                 showTransactionDialog = true
@@ -342,7 +342,7 @@ private fun EmptyTransactionsState(modifier: Modifier = Modifier) {
 @Composable
 private fun TransactionRow(
     transaction: FinanceTransaction,
-    onClick: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     val isIncome = transaction.type == CategoryType.INCOME
@@ -359,9 +359,7 @@ private fun TransactionRow(
     val amountPrefix = if (isIncome) "+" else "−"
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
@@ -414,6 +412,14 @@ private fun TransactionRow(
                 fontWeight = FontWeight.SemiBold,
                 color = tint
             )
+            IconButton(onClick = onEdit) {
+                Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = "Editar",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
             IconButton(onClick = onDelete) {
                 Icon(
                     imageVector = Icons.Default.Delete,
