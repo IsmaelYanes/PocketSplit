@@ -9,8 +9,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -24,10 +27,11 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -38,6 +42,8 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,10 +54,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.text.DateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 import java.util.Date
 import java.util.Locale
 import com.develop.pocketsplit.R
@@ -273,6 +285,25 @@ fun GroupFinanceScreen(
 
                 Spacer(Modifier.height(12.dp))
 
+                val groupedExpenses = remember(state.expenses) {
+                    state.expenses
+                        .groupBy { it.date }
+                        .entries
+                        .sortedByDescending { it.key }
+                }
+
+                val groupedSettlements = remember(state.overview?.settlements) {
+                    (state.overview?.settlements ?: emptyList())
+                        .groupBy {
+                            Instant.ofEpochMilli(it.createdAt)
+                                .atZone(ZoneId.systemDefault())
+                                .toLocalDate()
+                                .toString()
+                        }
+                        .entries
+                        .sortedByDescending { it.key }
+                }
+
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -444,16 +475,21 @@ fun GroupFinanceScreen(
                                         )
                                     }
                                 } else {
-                                    items(
-                                        overview.settlements.sortedByDescending { it.createdAt },
-                                        key = { "settlement:${it.id}" }
-                                    ) { settlement ->
-                                        SettlementHistoryRow(
-                                            settlement = settlement,
-                                            participants = overview.participants,
-                                            enabled = !state.settlementFeedback.isVoiding,
-                                            onVoid = { settlementToVoid = settlement }
-                                        )
+                                    groupedSettlements.forEach { (date, settlementsForDate) ->
+                                        item(key = "settlement-date-header:$date") {
+                                            DateSectionHeader(date = date)
+                                        }
+                                        items(
+                                            settlementsForDate.sortedByDescending { it.createdAt },
+                                            key = { "settlement:${it.id}" }
+                                        ) { settlement ->
+                                            SettlementHistoryRow(
+                                                settlement = settlement,
+                                                participants = overview.participants,
+                                                enabled = !state.settlementFeedback.isVoiding,
+                                                onVoid = { settlementToVoid = settlement }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -509,22 +545,28 @@ fun GroupFinanceScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                            }
-                            items(
-                                state.expenses.sortedByDescending { it.createdAt },
-                                key = { "expense:${it.id}" }
-                            ) { expense ->
-                                ExpenseRow(
-                                    expense = expense,
-                                    payerName = state.participants
-                                        .firstOrNull { it.id == expense.payerId }
-                                        ?.name.orEmpty(),
-                                    enabled = !state.expenseFeedback.isDeleting,
-                                    onEdit = {
-                                        viewModel.loadExpenseForEditing(expense.id)
-                                    },
-                                    onDelete = { expenseToDelete = expense }
-                                )
+                            } else {
+                                groupedExpenses.forEach { (date, expensesForDate) ->
+                                    item(key = "group-date-header:$date") {
+                                        DateSectionHeader(date = date)
+                                    }
+                                    items(
+                                        expensesForDate.sortedByDescending { it.createdAt },
+                                        key = { "expense:${it.id}" }
+                                    ) { expense ->
+                                        ExpenseRow(
+                                            expense = expense,
+                                            payerName = state.participants
+                                                .firstOrNull { it.id == expense.payerId }
+                                                ?.name.orEmpty(),
+                                            enabled = !state.expenseFeedback.isDeleting,
+                                            onEdit = {
+                                                viewModel.loadExpenseForEditing(expense.id)
+                                            },
+                                            onDelete = { expenseToDelete = expense }
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -534,102 +576,190 @@ fun GroupFinanceScreen(
     }
 
     if (showParticipantManagement) {
-        AlertDialog(
+        Dialog(
             onDismissRequest = {
                 if (!state.isSavingParticipant) showParticipantManagement = false
             },
-            title = {
-                Column {
-                    Text(stringResource(R.string.group_participants_heading))
-                    Text(
-                        text = stringResource(
-                            R.string.group_participants_count,
-                            state.participants.size
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            },
-            text = {
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background
+            ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .fillMaxSize()
+                        .imePadding()
+                        .navigationBarsPadding()
                 ) {
-                    val participantFeedback = state.participantErrorMessage
-                        ?: state.participantMessage
-                        ?: state.sharing.inviteMessage
-                    if (participantFeedback != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = { showParticipantManagement = false },
+                            enabled = !state.isSavingParticipant
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.common_cancel)
+                            )
+                        }
                         Text(
-                            text = participantFeedback,
-                            color = if (state.participantErrorMessage != null) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.primary
-                            }
+                            text = stringResource(R.string.group_participants_heading),
+                            style = MaterialTheme.typography.titleLarge
                         )
                     }
-                    TextButton(
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        val participantFeedback = state.participantErrorMessage
+                            ?: state.participantMessage
+                            ?: state.sharing.inviteMessage
+
+                        if (participantFeedback != null) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (state.participantErrorMessage != null) {
+                                        MaterialTheme.colorScheme.errorContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    }
+                                )
+                            ) {
+                                Text(
+                                    text = participantFeedback,
+                                    color = if (state.participantErrorMessage != null) {
+                                        MaterialTheme.colorScheme.onErrorContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(12.dp)
+                                )
+                            }
+                        }
+
+                        Card(
+                            onClick = {
+                                showParticipantManagement = false
+                                viewModel.clearInviteFeedback()
+                                showInviteDialog = true
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer
+                            ),
+                            enabled = !state.isSavingParticipant
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    modifier = Modifier.size(40.dp),
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.12f)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.Email,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.group_invite_action),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.group_invite_message),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = stringResource(
+                                R.string.group_participants_count,
+                                state.participants.size
+                            ),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+
+                        if (state.participants.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.group_participants_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            state.participants.forEach { participant ->
+                                ParticipantRow(
+                                    participant = participant,
+                                    currentUid = state.currentUid,
+                                    enabled = !state.isSavingParticipant,
+                                    onEdit = {
+                                        viewModel.resetParticipantOperation()
+                                        showParticipantManagement = false
+                                        participantToRename = participant
+                                    },
+                                    onRemove = { participantToRemove = participant }
+                                )
+                            }
+                        }
+                    }
+
+                    Button(
                         onClick = {
                             showParticipantManagement = false
-                            viewModel.clearInviteFeedback()
-                            showInviteDialog = true
+                            viewModel.resetParticipantOperation()
+                            showAddDialog = true
                         },
-                        enabled = !state.isSavingParticipant
+                        enabled = !state.isSavingParticipant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 48.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Email,
+                            imageVector = Icons.Default.PersonAdd,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(20.dp)
                         )
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.group_invite_action))
-                    }
-                    if (state.participants.isEmpty()) {
+                        Spacer(Modifier.width(8.dp))
                         Text(
-                            text = stringResource(R.string.group_participants_empty),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = stringResource(R.string.group_participant_add),
+                            style = MaterialTheme.typography.titleMedium
                         )
                     }
-                    state.participants.forEach { participant ->
-                        ParticipantRow(
-                            participant = participant,
-                            currentUid = state.currentUid,
-                            enabled = !state.isSavingParticipant,
-                            onEdit = {
-                                viewModel.resetParticipantOperation()
-                                showParticipantManagement = false
-                                participantToRename = participant
-                            },
-                            onRemove = { participantToRemove = participant }
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showParticipantManagement = false
-                        viewModel.resetParticipantOperation()
-                        showAddDialog = true
-                    },
-                    enabled = !state.isSavingParticipant
-                ) {
-                    Text(stringResource(R.string.group_participant_add))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showParticipantManagement = false },
-                    enabled = !state.isSavingParticipant
-                ) {
-                    Text(stringResource(R.string.common_cancel))
                 }
             }
-        )
+        }
     }
 
     if (showAddDialog) {
@@ -639,6 +769,7 @@ fun GroupFinanceScreen(
             onDismiss = {
                 showAddDialog = false
                 viewModel.resetParticipantOperation()
+                showParticipantManagement = true
             },
             onInputChanged = viewModel::clearParticipantFeedback,
             onConfirm = viewModel::addParticipant
@@ -669,6 +800,7 @@ fun GroupFinanceScreen(
             onDismiss = {
                 showInviteDialog = false
                 viewModel.resetInvite()
+                showParticipantManagement = true
             },
             onInputChanged = viewModel::clearInviteFeedback,
             onConfirm = viewModel::inviteByEmail
@@ -980,13 +1112,11 @@ private fun SettlementHistoryRow(
         return
     }
 
-    val createdAt = remember(settlement.createdAt) {
-        DateFormat.getDateTimeInstance(
-            DateFormat.MEDIUM,
+    val createdAtTime = remember(settlement.createdAt) {
+        DateFormat.getTimeInstance(
             DateFormat.SHORT,
             Locale.forLanguageTag("es-ES")
-        )
-            .format(Date(settlement.createdAt))
+        ).format(Date(settlement.createdAt))
     }
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -997,6 +1127,11 @@ private fun SettlementHistoryRow(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
+                    text = createdAtTime,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
                     text = stringResource(
                         R.string.group_settlement_summary,
                         from.displayName(currentUid),
@@ -1004,11 +1139,6 @@ private fun SettlementHistoryRow(
                         EuroCurrencyFormatter.formatCents(settlement.amountCents)
                     ),
                     style = MaterialTheme.typography.bodyLarge
-                )
-                Text(
-                    text = createdAt,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (settlement.voidedAt != null) {
                     Text(
@@ -1158,6 +1288,19 @@ private fun ParticipantRow(
 }
 
 @Composable
+private fun DateSectionHeader(date: String, modifier: Modifier = Modifier) {
+    Text(
+        text = formatDateHeader(date),
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp, bottom = 4.dp, start = 4.dp)
+    )
+}
+
+@Composable
 private fun ExpenseRow(
     expense: SharedExpense,
     payerName: String,
@@ -1179,11 +1322,6 @@ private fun ExpenseRow(
                 )
                 Text(
                     text = stringResource(R.string.group_expense_payer_summary, payerName),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = expense.date,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1213,3 +1351,19 @@ private fun ExpenseRow(
         }
     }
 }
+
+private fun formatDateHeader(dateStr: String): String =
+    try {
+        val parsedDate = LocalDate.parse(dateStr)
+        val today = LocalDate.now()
+        when {
+            parsedDate == today -> "Hoy"
+            parsedDate == today.minusDays(1) -> "Ayer"
+            else -> {
+                val formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.getDefault())
+                parsedDate.format(formatter)
+            }
+        }
+    } catch (_: DateTimeParseException) {
+        dateStr
+    }

@@ -13,7 +13,6 @@
     <string name="home_add">Añadir cuenta o grupo</string>
     <string name="home_empty">Aún no tienes gestiones.</string>
     <string name="home_add_choice_title">Añadir una gestión</string>
-    <string name="home_add_choice_message">Elige qué tipo de gestión quieres crear.</string>
     <string name="home_add_personal">Cuenta individual</string>
     <string name="home_add_group">Grupo compartido</string>
 
@@ -124,7 +123,7 @@
     <string name="group_overview_overflow">El balance supera el límite que puede representarse con precisión.</string>
     <string name="group_overview_load_error">No se pudieron cargar los saldos y las liquidaciones. Inténtalo de nuevo.</string>
     <string name="group_suggestions_heading">Sugerencias de pago</string>
-    <string name="group_suggestions_empty">No hay pagos sugeridos; los saldos están equilibrados.</string>
+    <string name="group_suggestions_empty">No hay pagos sugeridos.</string>
     <string name="group_suggestion_summary">%1$s paga %3$s a %2$s</string>
     <string name="group_suggestion_action">Registrar pago sugerido</string>
     <string name="group_settlements_heading">Liquidaciones</string>
@@ -152,7 +151,7 @@
     <string name="group_settlement_not_found">La liquidación ya no está disponible.</string>
     <string name="group_settlement_void_status">Anulada</string>
     <string name="group_delete_title">Eliminar grupo</string>
-    <string name="group_delete_message">Se eliminará «%1$s» y todo su historial de participantes, gastos y liquidaciones. Esta acción no se puede deshacer. Las cuentas personales no se verán afectadas.</string>
+    <string name="group_delete_message">Se eliminará «%1$s» y todo su historial de participantes, gastos y liquidaciones. Esta acción no se puede deshacer.</string>
     <string name="group_delete_error">No se pudo eliminar el grupo. Inténtalo de nuevo.</string>
     <string name="group_delete_not_found">Este grupo ya no está disponible.</string>
     <string name="group_leave">Salir del grupo</string>
@@ -256,11 +255,13 @@
     <string name="account_password_changed">Contraseña actualizada.</string>
 
     <!-- Ajustes: preferencias -->
+    <string name="settings_user_settings">Ajustes de usuario</string>
+    <string name="settings_user_settings_summary">Cambio de nombre, correo, contraseña</string>
     <string name="settings_preferences">Preferencias</string>
     <string name="settings_appearance">Apariencia</string>
     <string name="settings_appearance_summary">Tema y colores</string>
     <string name="settings_accessibility">Accesibilidad</string>
-    <string name="settings_accessibility_summary">Contraste, tamaño del texto y animaciones</string>
+    <string name="settings_accessibility_summary">Contraste, tamaño texto, animaciones</string>
     <string name="settings_reset">Restablecer preferencias</string>
     <string name="settings_reset_done">Preferencias restablecidas a sus valores por defecto.</string>
 
@@ -299,7 +300,7 @@
     <!-- Compartir grupos por correo -->
     <string name="group_invite_action">Invitar por correo</string>
     <string name="group_invite_title">Invitar al grupo</string>
-    <string name="group_invite_message">Introduce el correo con el que la otra persona se registró en PocketSplit. Verá la invitación al abrir la app.</string>
+    <string name="group_invite_message">Introduce el correo de la persona que quieres invitar.</string>
     <string name="group_invite_email_label">Correo electrónico</string>
     <string name="group_invite_send">Invitar</string>
     <string name="group_invite_sent">Invitación enviada a %1$s.</string>
@@ -320,7 +321,7 @@
 
     <!-- Invitaciones recibidas -->
     <string name="group_invitation_title">Invitación a «%1$s»</string>
-    <string name="group_invitation_from">Te invita %1$s</string>
+    <string name="group_invitation_from">%1$s te invita a unirte a su grupo</string>
     <string name="group_invitation_from_unknown">Te han invitado a un grupo compartido</string>
     <string name="group_invitation_accept">Aceptar</string>
     <string name="group_invitation_decline">Rechazar</string>

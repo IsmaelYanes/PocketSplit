@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -168,8 +169,9 @@ fun SettingsContent(
             }
         } else {
             SettingsRow(
-                title = user.name.ifBlank { stringResource(R.string.settings_user_fallback_name) },
-                supportingText = user.email,
+                title = stringResource(R.string.settings_user_settings),
+                supportingText = stringResource(R.string.settings_user_settings_summary),
+                leadingIcon = Icons.Default.Person,
                 onClick = onOpenAccountClick
             )
             OutlinedButton(onClick = onLogoutClick, modifier = Modifier.fillMaxWidth()) {

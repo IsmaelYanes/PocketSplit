@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -149,17 +151,24 @@ fun IndividualTransactionDialog(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         val isIncome = selectedType == CategoryType.INCOME
+                        val isDark = isSystemInDarkTheme()
+                        val incomeContainer = if (isDark) Color(0xFF1B5E20) else Color(0xFFE8F5E9)
+                        val incomeOnContainer = if (isDark) Color(0xFFE8F5E9) else Color(0xFF1B5E20)
+
+                        val expenseContainer = if (isDark) Color(0xFF5C1D1D) else Color(0xFFFFEBEE)
+                        val expenseOnContainer = if (isDark) Color(0xFFFFEBEE) else Color(0xFFB71C1C)
+
                         val incomeBg by animateColorAsState(
-                            targetValue = if (isIncome) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                            targetValue = if (isIncome) incomeContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
                             animationSpec = tween(200)
                         )
-                        val incomeTint = if (isIncome) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                        val incomeTint = if (isIncome) incomeOnContainer else MaterialTheme.colorScheme.onSurfaceVariant
 
                         val expenseBg by animateColorAsState(
-                            targetValue = if (!isIncome) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                            targetValue = if (!isIncome) expenseContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
                             animationSpec = tween(200)
                         )
-                        val expenseTint = if (!isIncome) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                        val expenseTint = if (!isIncome) expenseOnContainer else MaterialTheme.colorScheme.onSurfaceVariant
 
                         Box(
                             modifier = Modifier

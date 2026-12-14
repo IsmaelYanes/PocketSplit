@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /** Título de sección; se marca como encabezado para que TalkBack permita saltar entre secciones. */
@@ -65,7 +66,15 @@ fun SettingsSwitchRow(
             ),
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         headlineContent = { Text(text = title) },
-        supportingContent = supportingText?.let { { Text(text = it) } },
+        supportingContent = supportingText?.let {
+            {
+                Text(
+                    text = it,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        },
         trailingContent = {
             // onCheckedChange = null: el clic lo gestiona la fila entera.
             Switch(checked = checked, onCheckedChange = null, enabled = enabled)
