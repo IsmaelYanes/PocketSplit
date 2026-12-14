@@ -23,7 +23,7 @@ import com.develop.pocketsplit.model.SharedExpense
         ExpenseShare::class,
         Settlement::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 @TypeConverters(FinanceTransactionConverters::class)
@@ -263,6 +263,14 @@ abstract class PocketSplitDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "ALTER TABLE finance_transactions ADD COLUMN category TEXT NOT NULL DEFAULT 'General'"
+                )
+            }
+        }
+
         @Volatile private var INSTANCE: PocketSplitDatabase? = null
 
         fun getInstance(context: Context): PocketSplitDatabase =
@@ -272,7 +280,7 @@ abstract class PocketSplitDatabase : RoomDatabase() {
                     PocketSplitDatabase::class.java,
                     "pocketsplit.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .build()
                     .also { INSTANCE = it }
             }

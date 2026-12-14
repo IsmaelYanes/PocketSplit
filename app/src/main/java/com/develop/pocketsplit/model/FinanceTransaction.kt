@@ -25,6 +25,7 @@ data class FinanceTransaction(
     val amountCents: Long,
     val type: CategoryType,
     val description: String,
+    val category: String = "General",
     val date: String = LocalDate.now().toString(),
     val createdAt: Long = System.currentTimeMillis(),
     val ownerId: String = "",

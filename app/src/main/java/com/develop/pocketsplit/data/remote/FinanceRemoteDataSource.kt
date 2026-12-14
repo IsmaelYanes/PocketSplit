@@ -131,6 +131,7 @@ class FinanceRemoteDataSource(
         "amountCents" to amountCents,
         "type" to type.name,
         "description" to description,
+        "category" to category,
         "date" to date,
         "createdAt" to createdAt
     )
@@ -161,6 +162,7 @@ class FinanceRemoteDataSource(
             amountCents = amountCents,
             type = type,
             description = getString("description").orEmpty(),
+            category = getString("category") ?: "General",
             date = getString("date").orEmpty(),
             createdAt = getLong("createdAt") ?: 0L,
             ownerId = ownerId,

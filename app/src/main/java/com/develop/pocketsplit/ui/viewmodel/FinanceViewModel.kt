@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 class FinanceViewModel(
     application: Application,
@@ -77,7 +78,7 @@ class FinanceViewModel(
     val transactionEntryState: StateFlow<TransactionEntryState> =
         _transactionEntryState.asStateFlow()
 
-    fun addTransaction(amountText: String, type: CategoryType, description: String) {
+    fun addTransaction(amountText: String, type: CategoryType, description: String, category: String = "General", date: String = LocalDate.now().toString()) {
         if (_transactionEntryState.value.isSaving) return
 
         val amountCents = EuroAmountParser.parseToCents(amountText)
@@ -107,7 +108,9 @@ class FinanceViewModel(
                     financeId = financeId,
                     amountCents = amountCents,
                     type = type,
-                    description = trimmedDescription
+                    description = trimmedDescription,
+                    category = category,
+                    date = date
                 )
                 _transactionEntryState.value = TransactionEntryState(succeeded = true)
             } catch (error: IllegalArgumentException) {
@@ -122,6 +125,62 @@ class FinanceViewModel(
                     )
                 )
             }
+        }
+    }
+
+    fun updateTransaction(transactionId: String, amountText: String, type: CategoryType, description: String, category: String, date: String) {
+        if (_transactionEntryState.value.isSaving) return
+
+        val amountCents = EuroAmountParser.parseToCents(amountText)
+        if (amountCents == null || amountCents <= 0) {
+            _transactionEntryState.value = TransactionEntryState(
+                errorMessage = getApplication<Application>().getString(
+                    R.string.finance_amount_invalid
+                )
+            )
+            return
+        }
+
+        val trimmedDescription = description.trim()
+        if (trimmedDescription.isEmpty()) {
+            _transactionEntryState.value = TransactionEntryState(
+                errorMessage = getApplication<Application>().getString(
+                    R.string.finance_description_required
+                )
+            )
+            return
+        }
+
+        _transactionEntryState.value = TransactionEntryState(isSaving = true)
+        viewModelScope.launch {
+            try {
+                transactionRepository.update(
+                    transactionId = transactionId,
+                    amountCents = amountCents,
+                    type = type,
+                    description = trimmedDescription,
+                    category = category,
+                    date = date
+                )
+                _transactionEntryState.value = TransactionEntryState(succeeded = true)
+            } catch (error: IllegalArgumentException) {
+                _transactionEntryState.value = TransactionEntryState(
+                    errorMessage = error.message
+                        ?: getApplication<Application>().getString(R.string.finance_invalid_data)
+                )
+            } catch (_: SQLiteException) {
+                _transactionEntryState.value = TransactionEntryState(
+                    errorMessage = getApplication<Application>().getString(
+                        R.string.finance_transaction_save_error
+                    )
+                )
+            }
+        }
+    }
+
+    fun generateSimulationData() {
+        viewModelScope.launch {
+            transactionRepository.generateSimulationData(financeId)
         }
     }
 
@@ -147,6 +206,14 @@ class FinanceViewModel(
         viewModelScope.launch {
             financeRepository.deleteFinance(financeId)
             onDeleted()
+        }
+    }
+
+    fun deleteTransaction(transactionId: String) {
+        viewModelScope.launch {
+            try {
+                transactionRepository.delete(transactionId)
+            } catch (_: SQLiteException) {}
         }
     }
 }
