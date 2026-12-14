@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -26,7 +27,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -409,49 +409,45 @@ fun GroupExpenseDialog(
                         }
                     }
                 }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 48.dp),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextButton(
-                        onClick = onDismiss,
-                        enabled = !isLoading && !isSaving
-                    ) {
-                        Text(stringResource(R.string.common_cancel))
-                    }
-                    Button(
-                        onClick = {
-                            onSubmit(
-                                GroupExpenseFormData(
-                                    groupId = groupId,
-                                    amountText = amountText,
-                                    description = description,
-                                    date = date,
-                                    payerId = payerId,
-                                    splitMethod = splitMethod,
-                                    beneficiaryIds = beneficiaryIds,
-                                    splitValues = splitValues,
-                                    legacyAmbiguousPayerId = ambiguousPayerId,
-                                    legacyPayerBeneficiaryIncluded = legacyPayerIncluded
-                                )
-                            )
-                        },
-                        enabled = !isLoading && !loadFailed && !isSaving
-                    ) {
-                        Text(
-                            stringResource(
-                                if (isSaving) R.string.common_saving
-                                else if (expense == null && !loadFailed) {
-                                    R.string.group_expense_create_save
-                                } else {
-                                    R.string.group_expense_edit_save
-                                }
+                Button(
+                    onClick = {
+                        onSubmit(
+                            GroupExpenseFormData(
+                                groupId = groupId,
+                                amountText = amountText,
+                                description = description,
+                                date = date,
+                                payerId = payerId,
+                                splitMethod = splitMethod,
+                                beneficiaryIds = beneficiaryIds,
+                                splitValues = splitValues,
+                                legacyAmbiguousPayerId = ambiguousPayerId,
+                                legacyPayerBeneficiaryIncluded = legacyPayerIncluded
                             )
                         )
+                    },
+                    enabled = !isLoading && !loadFailed && !isSaving,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 48.dp)
+                ) {
+                    if (isSaving) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.padding(end = 8.dp),
+                            strokeWidth = 2.dp
+                        )
                     }
+                    Text(
+                        stringResource(
+                            if (isSaving) R.string.common_saving
+                            else if (expense == null && !loadFailed) {
+                                R.string.group_expense_create_save
+                            } else {
+                                R.string.group_expense_edit_save
+                            }
+                        )
+                    )
                 }
             }
         }
