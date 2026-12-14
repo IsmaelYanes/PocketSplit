@@ -1,0 +1,92 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function myEmail() { return request.auth.token.email.lower(); }
+    // Recomendado tras añadir sendEmailVerification() en el registro:
+    // function verified() { return request.auth.token.email_verified == true; }
+
+    function isGroupMember(groupId) {
+      return signedIn()
+        && request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds;
+    }
+
+    // 1. Perfil del usuario (permitir consultar correos registrados para invitaciones)
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // 2. Subcolecciones privadas del usuario (finanzas personales, transacciones, etc.)
+    match /users/{uid}/{document=**} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /groups/{groupId} {
+      function isJoining() {
+        let invId = groupId + '_' + myEmail();
+        return exists(/databases/$(database)/documents/invitations/$(invId))
+          && get(/databases/$(database)/documents/invitations/$(invId)).data.status == 'PENDING'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'updatedAt'])
+          && request.resource.data.memberIds.toSet()
+               == resource.data.memberIds.toSet().union([request.auth.uid].toSet());
+      }
+
+      function isLeaving() {
+        return request.auth.uid in resource.data.memberIds
+          && request.auth.uid != resource.data.ownerId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+          && request.resource.data.memberIds.toSet()
+               == resource.data.memberIds.toSet().difference([request.auth.uid].toSet());
+      }
+
+      allow read: if signedIn() && request.auth.uid in resource.data.memberIds;
+
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid];
+
+      allow update: if signedIn() && (
+        (request.auth.uid in resource.data.memberIds
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.memberIds == resource.data.memberIds)
+        || isJoining()
+        || isLeaving()
+      );
+
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // participants, expenses, settlements
+    match /groups/{groupId}/{sub}/{docId} {
+      allow read, write: if isGroupMember(groupId);
+    }
+
+    match /invitations/{invId} {
+      allow read: if signedIn()
+        && (resource.data.invitedEmail == myEmail() || resource.data.invitedBy == request.auth.uid);
+
+      allow create: if signedIn()
+        && request.resource.data.invitedBy == request.auth.uid
+        && request.resource.data.status == 'PENDING'
+        && request.resource.data.invitedEmail == request.resource.data.invitedEmail.lower()
+        && invId == request.resource.data.groupId + '_' + request.resource.data.invitedEmail
+        && isGroupMember(request.resource.data.groupId);
+
+      allow update: if signedIn() && (
+        // el invitado responde
+        (resource.data.invitedEmail == myEmail()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.status in ['ACCEPTED', 'DECLINED'])
+        // el que invitó puede reenviarla
+        || (resource.data.invitedBy == request.auth.uid
+          && request.resource.data.invitedBy == request.auth.uid
+          && request.resource.data.status == 'PENDING')
+      );
+
+      allow delete: if signedIn()
+        && (resource.data.invitedBy == request.auth.uid || resource.data.invitedEmail == myEmail());
+    }
+  }
+}
