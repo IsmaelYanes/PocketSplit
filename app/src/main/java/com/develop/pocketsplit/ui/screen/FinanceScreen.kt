@@ -1,6 +1,5 @@
 package com.develop.pocketsplit.ui.screen
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -361,8 +360,7 @@ private fun TransactionRow(
 
     Card(
         modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onEdit),
+            .fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
