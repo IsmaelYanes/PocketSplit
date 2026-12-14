@@ -48,10 +48,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.text.DateFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 import java.util.Date
 import java.util.Locale
 import com.develop.pocketsplit.R
@@ -272,6 +276,13 @@ fun GroupFinanceScreen(
                 }
 
                 Spacer(Modifier.height(12.dp))
+
+                val groupedExpenses = remember(state.expenses) {
+                    state.expenses
+                        .groupBy { it.date }
+                        .entries
+                        .sortedByDescending { it.key }
+                }
 
                 LazyColumn(
                     modifier = Modifier.weight(1f),
@@ -509,22 +520,28 @@ fun GroupFinanceScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                            }
-                            items(
-                                state.expenses.sortedByDescending { it.createdAt },
-                                key = { "expense:${it.id}" }
-                            ) { expense ->
-                                ExpenseRow(
-                                    expense = expense,
-                                    payerName = state.participants
-                                        .firstOrNull { it.id == expense.payerId }
-                                        ?.name.orEmpty(),
-                                    enabled = !state.expenseFeedback.isDeleting,
-                                    onEdit = {
-                                        viewModel.loadExpenseForEditing(expense.id)
-                                    },
-                                    onDelete = { expenseToDelete = expense }
-                                )
+                            } else {
+                                groupedExpenses.forEach { (date, expensesForDate) ->
+                                    item(key = "group-date-header:$date") {
+                                        DateSectionHeader(date = date)
+                                    }
+                                    items(
+                                        expensesForDate.sortedByDescending { it.createdAt },
+                                        key = { "expense:${it.id}" }
+                                    ) { expense ->
+                                        ExpenseRow(
+                                            expense = expense,
+                                            payerName = state.participants
+                                                .firstOrNull { it.id == expense.payerId }
+                                                ?.name.orEmpty(),
+                                            enabled = !state.expenseFeedback.isDeleting,
+                                            onEdit = {
+                                                viewModel.loadExpenseForEditing(expense.id)
+                                            },
+                                            onDelete = { expenseToDelete = expense }
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1158,6 +1175,19 @@ private fun ParticipantRow(
 }
 
 @Composable
+private fun DateSectionHeader(date: String, modifier: Modifier = Modifier) {
+    Text(
+        text = formatDateHeader(date),
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp, bottom = 4.dp, start = 4.dp)
+    )
+}
+
+@Composable
 private fun ExpenseRow(
     expense: SharedExpense,
     payerName: String,
@@ -1179,11 +1209,6 @@ private fun ExpenseRow(
                 )
                 Text(
                     text = stringResource(R.string.group_expense_payer_summary, payerName),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = expense.date,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1213,3 +1238,19 @@ private fun ExpenseRow(
         }
     }
 }
+
+private fun formatDateHeader(dateStr: String): String =
+    try {
+        val parsedDate = LocalDate.parse(dateStr)
+        val today = LocalDate.now()
+        when {
+            parsedDate == today -> "Hoy"
+            parsedDate == today.minusDays(1) -> "Ayer"
+            else -> {
+                val formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.getDefault())
+                parsedDate.format(formatter)
+            }
+        }
+    } catch (_: DateTimeParseException) {
+        dateStr
+    }

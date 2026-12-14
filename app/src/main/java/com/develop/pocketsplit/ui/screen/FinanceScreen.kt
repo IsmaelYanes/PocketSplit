@@ -57,7 +57,6 @@ import com.develop.pocketsplit.util.EuroCurrencyFormatter
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
-import java.time.format.FormatStyle
 import java.util.Locale
 
 @Composable
@@ -202,22 +201,37 @@ fun FinanceScreen(
         if (transactions.isEmpty()) {
             EmptyTransactionsState(modifier = Modifier.weight(1f))
         } else {
+            val groupedTransactions = remember(transactions) {
+                transactions
+                    .groupBy { it.date }
+                    .entries
+                    .sortedByDescending { it.key }
+            }
+
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(transactions, key = { it.id }) { transaction ->
-                    TransactionRow(
-                        transaction = transaction,
-                        onClick = {
-                            editingTransaction = transaction
-                            viewModel.resetTransactionEntryState()
-                            showTransactionDialog = true
-                        },
-                        onDelete = {
-                            transactionToDelete = transaction
-                        }
-                    )
+                groupedTransactions.forEach { (date, itemsForDate) ->
+                    item(key = "date-header:$date") {
+                        DateSectionHeader(date = date)
+                    }
+                    items(
+                        itemsForDate.sortedByDescending { it.createdAt },
+                        key = { it.id }
+                    ) { transaction ->
+                        TransactionRow(
+                            transaction = transaction,
+                            onClick = {
+                                editingTransaction = transaction
+                                viewModel.resetTransactionEntryState()
+                                showTransactionDialog = true
+                            },
+                            onDelete = {
+                                transactionToDelete = transaction
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -387,11 +401,13 @@ private fun TransactionRow(
                     text = transaction.description,
                     style = MaterialTheme.typography.titleSmall
                 )
-                Text(
-                    text = "${transaction.category} • ${formatTransactionDate(transaction.date)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (transaction.category.isNotBlank()) {
+                    Text(
+                        text = transaction.category,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
             Text(
                 text = amountPrefix + EuroCurrencyFormatter.formatCents(transaction.amountCents),
@@ -411,11 +427,31 @@ private fun TransactionRow(
     }
 }
 
-private fun formatTransactionDate(date: String): String =
+@Composable
+private fun DateSectionHeader(date: String, modifier: Modifier = Modifier) {
+    Text(
+        text = formatDateHeader(date),
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp, bottom = 4.dp, start = 4.dp)
+    )
+}
+
+private fun formatDateHeader(dateStr: String): String =
     try {
-        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-            .withLocale(Locale.getDefault())
-            .format(LocalDate.parse(date))
+        val parsedDate = LocalDate.parse(dateStr)
+        val today = LocalDate.now()
+        when {
+            parsedDate == today -> "Hoy"
+            parsedDate == today.minusDays(1) -> "Ayer"
+            else -> {
+                val formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.getDefault())
+                parsedDate.format(formatter)
+            }
+        }
     } catch (_: DateTimeParseException) {
-        date
+        dateStr
     }
