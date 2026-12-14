@@ -5,6 +5,7 @@
 > **PocketSplit** es una aplicación móvil nativa desarrollada en Kotlin y Jetpack Compose para Android cuyo cometido es simplificar el control de las finanzas personales y compartidas, permitiendo a los usuarios registrar ingresos y gastos, categorizar transacciones (con soporte para categorías personalizadas), monitorizar balances en tiempo real con saldo inicial, visualizar estadísticas bursátiles avanzadas y gestionar grupos de gastos compartidos con liquidaciones automáticas.
 
 **Desarrollada por:**
+- David Delgado Romero
 - Néstor Lucas Déniz González
 - Ismael Pérez Yanes
 
@@ -112,9 +113,29 @@ El proyecto cuenta con un conjunto exhaustivo de pruebas unitarias y de integrac
 - Validación de repositorios de finanzas, transacciones y grupos.
 - Comprobación de migraciones de base de datos Room.
 - Pruebas de asignación de gastos compartidos y cálculo de balances de deudas.
-
+---
 ---
 
-## 9. Bibliografía y Recursos
+## 9. Organización del equipo y reparto de responsabilidades
+
+El trabajo se ha organizado mediante un tablero de Trello y ramas de funcionalidad en GitHub.
+
+Por requisito de la asignatura se ha asignado un Alumno X a cada participante del equipo, las presentes referencias en la memoria a estos Alumnos corresponden a los siguientes: 
+
+- Alumno A = David Delgado Romero
+
+- Alumno B = Néstor Lucas Déniz González
+
+- Alumno C = Ismael Pérez Yanes
+
+Con esta clarificación, el reparto de aportaciones principales ha sido el siguiente:
+
+| Integrante               | Aportaciones principales |
+|--------------------------|---|
+| **David Delgado Romero** | • Diseño de mockups (gestión de gastos grupales, inicio/registro de sesión y ajustes)<br>• Diseño inicial de las pantallas de ajustes (`SettingsScreen`) y estadísticas (`StatisticsScreen`)<br>• Barra de navegación inferior<br>• Persistencia de finanzas individuales con Room<br>• Creación de la pantalla de grupos de gastos compartidos y liquidaciones<br>• Tests para las funcionalidades implementadas<br>• Desarrollo de la memoria |
+| **Néstor Lucas Déniz González**             | • Diseño de mockups (pantalla de inicio, gestión de gastos individuales y análisis de ingresos/gastos)<br>• Diseño inicial de las pantallas de inicio/registro de sesión (`LoginScreen`) y principal (`HomeScreen`)<br>• Navegabilidad entre pantallas (`Routes.kt`)<br>• Inicialización de la base de datos local (Room)<br>• CRUD de finanzas<br>• Inicialización y gestión de Firebase (Firestore, Firebase Authentication…)<br>• CRUD de usuarios con Firebase Authentication<br>• Sincronización con Firestore y WorkManager<br>• Sincronización de grupos compartidos e invitaciones por correo con Firestore<br>• Preferencias de apariencia y accesibilidad<br>• Tests para las funcionalidades implementadas<br>• Desarrollo de la memoria |
+| **Ismael Pérez Yanes**             | • Estructura inicial del proyecto<br>• Diseño inicial de la pantalla de gestión de gastos individuales<br>• Gestión de gastos individuales sin persistencia<br>• Desarrollo de la pantalla de gráficas e informes<br>• `README.md` del repositorio<br>• Desarrollo de la memoria |
+
+## 10. Bibliografía y Recursos
 - Librerías oficiales: AndroidX Core, Lifecycle ViewModel Compose, Jetpack Compose UI, Material 3, Room, Navigation Compose y Firebase BOM (Authentication & Cloud Firestore).
 - Iconografía y recursos visuales: Material Icons / Material 3.
