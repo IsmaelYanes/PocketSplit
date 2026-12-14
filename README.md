@@ -6,6 +6,7 @@
 
 **Desarrollada por:**
 - Ismael Pérez Yanes
+- David Delgado Romero
 
 Este proyecto se ha desarrollado siguiendo estrictamente el patrón arquitectónico **MVVM (Model-View-ViewModel)**, arquitectura limpia offline-first, persistencia robusta con Room, sincronización en la nube con Firebase (Authentication y Cloud Firestore), y altos estándares de accesibilidad y diseño Material 3.
 
