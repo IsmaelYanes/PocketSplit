@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -41,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -344,11 +346,16 @@ private fun TransactionRow(
     onDelete: () -> Unit
 ) {
     val isIncome = transaction.type == CategoryType.INCOME
-    val tint = if (isIncome) {
-        MaterialTheme.colorScheme.tertiary
-    } else {
-        MaterialTheme.colorScheme.error
-    }
+    val isDark = isSystemInDarkTheme()
+    val incomeTint = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
+    val incomeContainer = if (isDark) Color(0xFF1B5E20) else Color(0xFFE8F5E9)
+    val incomeOnContainer = if (isDark) Color(0xFFE8F5E9) else Color(0xFF1B5E20)
+
+    val expenseTint = if (isDark) Color(0xFFEF5350) else Color(0xFFD32F2F)
+    val expenseContainer = if (isDark) Color(0xFF5C1D1D) else Color(0xFFFFEBEE)
+    val expenseOnContainer = if (isDark) Color(0xFFFFEBEE) else Color(0xFFB71C1C)
+
+    val tint = if (isIncome) incomeTint else expenseTint
     val amountPrefix = if (isIncome) "+" else "−"
 
     Card(
@@ -368,11 +375,7 @@ private fun TransactionRow(
             Surface(
                 modifier = Modifier.size(42.dp),
                 shape = CircleShape,
-                color = if (isIncome) {
-                    MaterialTheme.colorScheme.tertiaryContainer
-                } else {
-                    MaterialTheme.colorScheme.errorContainer
-                }
+                color = if (isIncome) incomeContainer else expenseContainer
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -382,11 +385,7 @@ private fun TransactionRow(
                             Icons.Default.ArrowUpward
                         },
                         contentDescription = null,
-                        tint = if (isIncome) {
-                            MaterialTheme.colorScheme.onTertiaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onErrorContainer
-                        },
+                        tint = if (isIncome) incomeOnContainer else expenseOnContainer,
                         modifier = Modifier.size(20.dp)
                     )
                 }

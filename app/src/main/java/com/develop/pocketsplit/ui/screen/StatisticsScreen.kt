@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.Button
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -51,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -426,6 +428,12 @@ private fun SummaryTab(
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val isDark = isSystemInDarkTheme()
+                val incomeContainer = if (isDark) Color(0xFF1B5E20) else Color(0xFFE8F5E9)
+                val incomeOnContainer = if (isDark) Color(0xFFE8F5E9) else Color(0xFF1B5E20)
+                val expenseContainer = if (isDark) Color(0xFF5C1D1D) else Color(0xFFFFEBEE)
+                val expenseOnContainer = if (isDark) Color(0xFFFFEBEE) else Color(0xFFB71C1C)
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -458,7 +466,7 @@ private fun SummaryTab(
                     Card(
                         modifier = Modifier.weight(1f),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                            containerColor = incomeContainer
                         )
                     ) {
                         Column(
@@ -470,13 +478,13 @@ private fun SummaryTab(
                             Text(
                                 text = stringResource(R.string.finance_income),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                                color = incomeOnContainer
                             )
                             Text(
                                 text = "+" + EuroCurrencyFormatter.formatCents(state.totalIncomeCents),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                                color = incomeOnContainer
                             )
                         }
                     }
@@ -484,7 +492,7 @@ private fun SummaryTab(
                     Card(
                         modifier = Modifier.weight(1f),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer
+                            containerColor = expenseContainer
                         )
                     ) {
                         Column(
@@ -496,13 +504,13 @@ private fun SummaryTab(
                             Text(
                                 text = stringResource(R.string.finance_expense),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer
+                                color = expenseOnContainer
                             )
                             Text(
                                 text = "−" + EuroCurrencyFormatter.formatCents(state.totalExpenseCents),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onErrorContainer
+                                color = expenseOnContainer
                             )
                         }
                     }
@@ -555,6 +563,8 @@ private fun SummaryTab(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
+                        val isDark = isSystemInDarkTheme()
+                        val incomeColor = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
                         val total = state.totalIncomeCents + state.totalExpenseCents
                         val incomeFraction = if (total > 0) state.totalIncomeCents.toFloat() / total else 0f
 
@@ -565,7 +575,7 @@ private fun SummaryTab(
                             Text(
                                 text = "Ingresos: ${(incomeFraction * 100).toInt()}%",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.tertiary
+                                color = incomeColor
                             )
                             Text(
                                 text = "Gastos: ${((1f - incomeFraction) * 100).toInt()}%",
@@ -580,7 +590,7 @@ private fun SummaryTab(
                                 .fillMaxWidth()
                                 .height(12.dp)
                                 .clip(RoundedCornerShape(6.dp)),
-                            color = MaterialTheme.colorScheme.tertiary,
+                            color = incomeColor,
                             trackColor = MaterialTheme.colorScheme.errorContainer
                         )
                     }
@@ -722,7 +732,8 @@ private fun StockLineChart(
 ) {
     if (periods.isEmpty()) return
 
-    val incomeColor = MaterialTheme.colorScheme.tertiary
+    val isDark = isSystemInDarkTheme()
+    val incomeColor = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
     val expenseColor = MaterialTheme.colorScheme.error
     val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
 
@@ -865,6 +876,9 @@ private fun StockLineChart(
 
 @Composable
 private fun PeriodBreakdownCard(period: PeriodBreakdown) {
+    val isDark = isSystemInDarkTheme()
+    val incomeColor = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -887,7 +901,7 @@ private fun PeriodBreakdownCard(period: PeriodBreakdown) {
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
-                val netColor = if (period.netCents >= 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error
+                val netColor = if (period.netCents >= 0) incomeColor else MaterialTheme.colorScheme.error
                 Text(
                     text = "Neto: " + EuroCurrencyFormatter.formatCents(period.netCents),
                     style = MaterialTheme.typography.titleSmall,
@@ -903,7 +917,7 @@ private fun PeriodBreakdownCard(period: PeriodBreakdown) {
                 Text(
                     text = "Ingresos: +" + EuroCurrencyFormatter.formatCents(period.incomeCents),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.tertiary
+                    color = incomeColor
                 )
                 Text(
                     text = "Gastos: −" + EuroCurrencyFormatter.formatCents(period.expenseCents),
@@ -1385,7 +1399,9 @@ private fun SideBySideFinanceComparisonCard(
 
 @Composable
 private fun CategoryBreakdownRow(breakdown: CategoryBreakdown, isIncome: Boolean) {
-    val tint = if (isIncome) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error
+    val isDark = isSystemInDarkTheme()
+    val incomeColor = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
+    val tint = if (isIncome) incomeColor else MaterialTheme.colorScheme.error
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -1445,11 +1461,12 @@ private fun CategoryBreakdownRow(breakdown: CategoryBreakdown, isIncome: Boolean
 @Composable
 private fun StatisticsTransactionRow(transaction: FinanceTransaction) {
     val isIncome = transaction.type == CategoryType.INCOME
-    val tint = if (isIncome) {
-        MaterialTheme.colorScheme.tertiary
-    } else {
-        MaterialTheme.colorScheme.error
-    }
+    val isDark = isSystemInDarkTheme()
+    val incomeTint = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
+    val incomeContainer = if (isDark) Color(0xFF1B5E20) else Color(0xFFE8F5E9)
+    val incomeOnContainer = if (isDark) Color(0xFFE8F5E9) else Color(0xFF1B5E20)
+
+    val tint = if (isIncome) incomeTint else MaterialTheme.colorScheme.error
     val amountPrefix = if (isIncome) "+" else "−"
 
     Card(
@@ -1467,11 +1484,7 @@ private fun StatisticsTransactionRow(transaction: FinanceTransaction) {
             Surface(
                 modifier = Modifier.size(40.dp),
                 shape = CircleShape,
-                color = if (isIncome) {
-                    MaterialTheme.colorScheme.tertiaryContainer
-                } else {
-                    MaterialTheme.colorScheme.errorContainer
-                }
+                color = if (isIncome) incomeContainer else MaterialTheme.colorScheme.errorContainer
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -1481,11 +1494,7 @@ private fun StatisticsTransactionRow(transaction: FinanceTransaction) {
                             Icons.Default.ArrowUpward
                         },
                         contentDescription = null,
-                        tint = if (isIncome) {
-                            MaterialTheme.colorScheme.onTertiaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onErrorContainer
-                        },
+                        tint = if (isIncome) incomeOnContainer else MaterialTheme.colorScheme.onErrorContainer,
                         modifier = Modifier.size(18.dp)
                     )
                 }
