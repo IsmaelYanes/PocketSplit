@@ -53,7 +53,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.text.DateFormat
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.util.Date
@@ -284,6 +286,18 @@ fun GroupFinanceScreen(
                         .sortedByDescending { it.key }
                 }
 
+                val groupedSettlements = remember(state.overview?.settlements) {
+                    (state.overview?.settlements ?: emptyList())
+                        .groupBy {
+                            Instant.ofEpochMilli(it.createdAt)
+                                .atZone(ZoneId.systemDefault())
+                                .toLocalDate()
+                                .toString()
+                        }
+                        .entries
+                        .sortedByDescending { it.key }
+                }
+
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -455,16 +469,21 @@ fun GroupFinanceScreen(
                                         )
                                     }
                                 } else {
-                                    items(
-                                        overview.settlements.sortedByDescending { it.createdAt },
-                                        key = { "settlement:${it.id}" }
-                                    ) { settlement ->
-                                        SettlementHistoryRow(
-                                            settlement = settlement,
-                                            participants = overview.participants,
-                                            enabled = !state.settlementFeedback.isVoiding,
-                                            onVoid = { settlementToVoid = settlement }
-                                        )
+                                    groupedSettlements.forEach { (date, settlementsForDate) ->
+                                        item(key = "settlement-date-header:$date") {
+                                            DateSectionHeader(date = date)
+                                        }
+                                        items(
+                                            settlementsForDate.sortedByDescending { it.createdAt },
+                                            key = { "settlement:${it.id}" }
+                                        ) { settlement ->
+                                            SettlementHistoryRow(
+                                                settlement = settlement,
+                                                participants = overview.participants,
+                                                enabled = !state.settlementFeedback.isVoiding,
+                                                onVoid = { settlementToVoid = settlement }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -997,13 +1016,11 @@ private fun SettlementHistoryRow(
         return
     }
 
-    val createdAt = remember(settlement.createdAt) {
-        DateFormat.getDateTimeInstance(
-            DateFormat.MEDIUM,
+    val createdAtTime = remember(settlement.createdAt) {
+        DateFormat.getTimeInstance(
             DateFormat.SHORT,
             Locale.forLanguageTag("es-ES")
-        )
-            .format(Date(settlement.createdAt))
+        ).format(Date(settlement.createdAt))
     }
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -1014,6 +1031,11 @@ private fun SettlementHistoryRow(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
+                    text = createdAtTime,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
                     text = stringResource(
                         R.string.group_settlement_summary,
                         from.displayName(currentUid),
@@ -1021,11 +1043,6 @@ private fun SettlementHistoryRow(
                         EuroCurrencyFormatter.formatCents(settlement.amountCents)
                     ),
                     style = MaterialTheme.typography.bodyLarge
-                )
-                Text(
-                    text = createdAt,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (settlement.voidedAt != null) {
                     Text(
