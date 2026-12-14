@@ -10,7 +10,167 @@
 
     <!-- Pantalla de inicio -->
     <string name="home_subtitle">Tus gestiones</string>
-    <string name="home_add">Añadir gestión</string>
+    <string name="home_add">Añadir cuenta o grupo</string>
+    <string name="home_empty">Aún no tienes gestiones.</string>
+    <string name="home_add_choice_title">Añadir una gestión</string>
+    <string name="home_add_personal">Cuenta individual</string>
+    <string name="home_add_group">Grupo compartido</string>
+
+    <!-- Diálogo de creación-->
+    <string name="finance_name_label">Nombre</string>
+    <string name="finance_is_group">Gestión grupal</string>
+    <string name="finance_create_title">Crear cuenta individual</string>
+    <string name="finance_opening_balance_label">Saldo inicial (opcional)</string>
+    <string name="finance_name_required">Introduce un nombre para la cuenta.</string>
+    <string name="finance_opening_balance_invalid">Usa un importe no negativo con hasta dos decimales.</string>
+    <string name="finance_invalid_data">Revisa los datos de la cuenta.</string>
+    <string name="finance_create_error">No se pudo guardar la cuenta. Inténtalo de nuevo.</string>
+    <string name="group_create_title">Crear grupo compartido</string>
+    <string name="group_create_guest_error">Debes iniciar sesión para crear un grupo compartido.</string>
+    <string name="group_name_label">Nombre del grupo</string>
+    <string name="group_name_required">Introduce un nombre para el grupo.</string>
+    <string name="group_participant_label">Participante %1$d</string>
+    <string name="group_creator_select_me">Indica cuál de los participantes eres tú:</string>
+    <string name="group_participant_me">Yo</string>
+    <string name="group_participant_me_linked">Tu cuenta</string>
+    <string name="group_participant_required">Introduce un nombre para cada participante.</string>
+    <string name="group_participant_add">Añadir participante</string>
+    <string name="group_participant_remove">Eliminar participante %1$d</string>
+    <string name="group_participants_too_few">Añade al menos dos participantes.</string>
+    <string name="group_duplicate_participant">Los nombres deben ser distintos, ignorando mayúsculas y espacios exteriores.</string>
+    <string name="group_create_error">No se pudo guardar el grupo. Inténtalo de nuevo.</string>
+    <string name="group_shared_label">Grupo compartido</string>
+    <string name="group_tab_expenses">Gastos</string>
+    <string name="group_tab_balances">Balances</string>
+    <string name="group_participants_heading">Participantes</string>
+    <string name="group_participants_count">Participantes: %1$d</string>
+    <string name="group_participants_manage">Gestionar participantes</string>
+    <string name="group_participants_empty">Este grupo todavía no tiene participantes.</string>
+    <string name="group_participant_add_title">Añadir participante</string>
+    <string name="group_participant_name_label">Nombre</string>
+    <string name="group_participant_name_required">Introduce un nombre para el participante.</string>
+    <string name="group_participant_duplicate">Ya hay una persona con ese nombre en este grupo.</string>
+    <string name="group_participant_invalid_group">Este grupo ya no está disponible.</string>
+    <string name="group_participant_load_error">No se pudo cargar la lista de participantes.</string>
+    <string name="group_participant_save_error">No se pudo añadir al participante. Inténtalo de nuevo.</string>
+    <string name="group_participant_added">Se añadió a %1$s.</string>
+    <string name="group_participant_remove_title">Eliminar participante</string>
+    <string name="group_participant_remove_message">¿Quieres retirar a %1$s? Si tiene gastos o liquidaciones, se conservará como participante inactivo para mantener su historial.</string>
+    <string name="group_participant_remove_action">Eliminar participante %1$s</string>
+    <string name="group_participant_removed">El participante se eliminó del grupo.</string>
+    <string name="group_participant_deactivated">El participante tiene historial y se conservó como inactivo.</string>
+    <string name="group_participant_active">Activo</string>
+    <string name="group_participant_inactive">Inactivo; se conserva su historial</string>
+    <string name="group_participant_inactive_name">%1$s (inactivo; se conserva su historial)</string>
+    <string name="group_participant_not_found">El participante ya no está en este grupo.</string>
+    <string name="group_participant_remove_error">No se pudo retirar al participante. Inténtalo de nuevo.</string>
+    <string name="group_participant_rename_title">Editar nombre</string>
+    <string name="group_participant_rename_action">Editar nombre de %1$s</string>
+    <string name="group_participant_renamed">Nombre actualizado.</string>
+    <string name="group_participant_rename_error">No se pudo cambiar el nombre. Inténtalo de nuevo.</string>
+    <string name="group_identity_name_title">¿Cómo quieres llamarte?</string>
+    <string name="group_identity_join">Unirme</string>
+    <string name="group_expenses_heading">Gastos</string>
+    <string name="group_expenses_empty">Todavía no hay gastos en este grupo.</string>
+    <string name="group_expense_add">Añadir gasto</string>
+    <string name="group_expense_create_title">Nuevo gasto</string>
+    <string name="group_expense_edit_title">Editar gasto</string>
+    <string name="group_expense_description_label">Descripción</string>
+    <string name="group_expense_amount_label">Importe (€)</string>
+    <string name="group_expense_date_label">Fecha (AAAA-MM-DD)</string>
+    <string name="group_expense_payer_label">Pagó</string>
+    <string name="group_expense_payer_required">Selecciona quién pagó el gasto.</string>
+    <string name="group_expense_beneficiaries_heading">¿Quiénes comparten el gasto?</string>
+    <string name="group_expense_beneficiaries_required">Selecciona al menos una persona beneficiaria.</string>
+    <string name="group_expense_method_label">Método de reparto</string>
+    <string name="group_expense_method_equal">Partes iguales</string>
+    <string name="group_expense_method_exact">Importes exactos</string>
+    <string name="group_expense_method_percentage">Porcentajes</string>
+    <string name="group_expense_method_quotas">Cuotas</string>
+    <string name="group_expense_split_value_label">Valor para %1$s</string>
+    <string name="group_expense_exact_value_label">Importe de %1$s (€)</string>
+    <string name="group_expense_percentage_value_label">Porcentaje de %1$s (%%)</string>
+    <string name="group_expense_quota_value_label">Cuotas de %1$s</string>
+    <string name="group_expense_split_note">Los importes exactos deben sumar el gasto, los porcentajes el 100,00 % y las cuotas ser enteros positivos. El resto de céntimos se asigna a quien pagó.</string>
+    <string name="group_expense_amount_invalid">Usa un importe mayor que cero con hasta dos decimales.</string>
+    <string name="group_expense_description_required">Introduce una descripción para el gasto.</string>
+    <string name="group_expense_date_invalid">Introduce una fecha válida con formato AAAA-MM-DD.</string>
+    <string name="group_expense_split_value_invalid">Revisa los valores del reparto; los porcentajes admiten hasta dos decimales y las cuotas deben ser enteros positivos.</string>
+    <string name="group_expense_split_total_invalid">Los valores del reparto no suman el total requerido.</string>
+    <string name="group_expense_overflow">El reparto supera el límite que puede representarse con precisión.</string>
+    <string name="group_expense_legacy_beneficiary_confirmation">Este gasto antiguo no permite saber si el pagador formaba parte del reparto igualitario. Confirma su selección.</string>
+    <string name="group_expense_legacy_include_payer">Sí, incluir a %1$s</string>
+    <string name="group_expense_legacy_exclude_payer">No, excluir a %1$s</string>
+    <string name="group_expense_create_save">Guardar gasto</string>
+    <string name="group_expense_edit_save">Guardar cambios</string>
+    <string name="group_expense_created">Gasto añadido.</string>
+    <string name="group_expense_updated">Gasto actualizado.</string>
+    <string name="group_expense_deleted">Gasto eliminado; las liquidaciones del grupo se conservan.</string>
+    <string name="group_expense_not_found">El gasto ya no está disponible.</string>
+    <string name="group_expense_load_error">No se pudo cargar el gasto. Inténtalo de nuevo.</string>
+    <string name="group_expense_save_error">No se pudo guardar el gasto. Inténtalo de nuevo.</string>
+    <string name="group_expense_delete_error">No se pudo eliminar el gasto. Inténtalo de nuevo.</string>
+    <string name="group_expense_remove_title">Eliminar gasto</string>
+    <string name="group_expense_remove_message">¿Quieres eliminar «%1$s»? Las liquidaciones del grupo se conservarán.</string>
+    <string name="group_expense_edit_action">Editar gasto %1$s</string>
+    <string name="group_expense_remove_action">Eliminar gasto %1$s</string>
+    <string name="group_expense_payer_summary">Pagó: %1$s</string>
+    <string name="group_balances_heading">Saldos</string>
+    <string name="group_balance_creditor">A favor</string>
+    <string name="group_balance_debtor">Debe</string>
+    <string name="group_balance_settled">Saldado</string>
+    <string name="group_overview_invalid_data">No se pueden calcular los saldos porque hay datos de gastos incoherentes.</string>
+    <string name="group_overview_overflow">El balance supera el límite que puede representarse con precisión.</string>
+    <string name="group_overview_load_error">No se pudieron cargar los saldos y las liquidaciones. Inténtalo de nuevo.</string>
+    <string name="group_suggestions_heading">Sugerencias de pago</string>
+    <string name="group_suggestions_empty">No hay pagos sugeridos.</string>
+    <string name="group_suggestion_summary">%1$s paga %3$s a %2$s</string>
+    <string name="group_suggestion_action">Registrar pago sugerido</string>
+    <string name="group_settlements_heading">Liquidaciones</string>
+    <string name="group_settlement_add">Registrar liquidación</string>
+    <string name="group_settlements_empty">Todavía no hay liquidaciones en este grupo.</string>
+    <string name="group_settlement_create_title">Registrar liquidación</string>
+    <string name="group_settlement_from_label">Paga</string>
+    <string name="group_settlement_to_label">Recibe</string>
+    <string name="group_settlement_amount_label">Importe (€)</string>
+    <string name="group_settlement_amount_invalid">Usa un importe mayor que cero con hasta dos decimales.</string>
+    <string name="group_settlement_participants_invalid">Selecciona dos participantes distintos del grupo.</string>
+    <string name="group_settlement_prepare">Revisar liquidación</string>
+    <string name="group_settlement_confirm_title">Confirmar liquidación</string>
+    <string name="group_settlement_confirm_message">¿Confirmas que %1$s paga %3$s a %2$s? El importe se puede ajustar aunque supere el saldo actual.</string>
+    <string name="group_settlement_back_to_form">Volver</string>
+    <string name="group_settlement_confirm">Confirmar pago</string>
+    <string name="group_settlement_recorded">Liquidación registrada.</string>
+    <string name="group_settlement_record_error">No se pudo registrar la liquidación. Inténtalo de nuevo.</string>
+    <string name="group_settlement_summary">%1$s pagó %3$s a %2$s</string>
+    <string name="group_settlement_void_title">Anular liquidación</string>
+    <string name="group_settlement_void_message">¿Quieres anular el pago de %1$s a %2$s por %3$s? Se conservará en el historial y su efecto en los saldos se revertirá.</string>
+    <string name="group_settlement_void_action">Anular</string>
+    <string name="group_settlement_voided">Liquidación anulada; el registro permanece en el historial.</string>
+    <string name="group_settlement_void_error">No se pudo anular la liquidación. Inténtalo de nuevo.</string>
+    <string name="group_settlement_not_found">La liquidación ya no está disponible.</string>
+    <string name="group_settlement_void_status">Anulada</string>
+    <string name="group_delete_title">Eliminar grupo</string>
+    <string name="group_delete_message">Se eliminará «%1$s» y todo su historial de participantes, gastos y liquidaciones. Esta acción no se puede deshacer.</string>
+    <string name="group_delete_error">No se pudo eliminar el grupo. Inténtalo de nuevo.</string>
+    <string name="group_delete_not_found">Este grupo ya no está disponible.</string>
+    <string name="group_leave">Salir del grupo</string>
+    <string name="group_leave_confirm">Salir</string>
+    <string name="group_leave_message">Saldrás de «%1$s». El grupo y su historial seguirán disponibles para el resto de miembros y tu cuenta quedará desvinculada de tu participante.</string>
+    <string name="common_create">Crear</string>
+    <string name="common_saving">Guardando…</string>
+    <string name="common_cancel">Cancelar</string>
+
+    <!-- Diálogo de renombre -->
+    <string name="common_save">Guardar</string>
+    <string name="finance_more_options">Más opciones</string>
+    <string name="finance_rename">Renombrar</string>
+    <string name="finance_rename_title">Renombrar gestión</string>
+
+    <!-- Diálogo de eliminación -->
+    <string name="finance_delete">Eliminar</string>
+    <string name="finance_delete_title">Eliminar gestión</string>
+    <string name="finance_delete_message">Se eliminará «%1$s» y todos sus movimientos asociados. Esta acción no se puede deshacer.</string>
 
     <!-- Navegación inferior -->
     <string name="navigation_home">Inicio</string>
@@ -19,4 +179,159 @@
     <string name="statistics_title">Estadísticas</string>
     <string name="statistics_pending">Esta pantalla está pendiente de desarrollo.</string>
     <string name="settings_title">Ajustes</string>
+
+    <!-- Pantalla de finanzas -->
+    <string name="finance_name_placeholder">Nombre de la finanza</string>
+    <string name="finance_back">Volver</string>
+    <string name="finance_total_balance">Balance de la cuenta</string>
+    <string name="finance_add_title">Agregar Movimiento</string>
+    <string name="finance_description_label">Descripción (ej. Café, Nómina)</string>
+    <string name="finance_description_required">Introduce una descripción para el movimiento.</string>
+    <string name="finance_amount_label">Importe</string>
+    <string name="finance_amount_invalid">Usa un importe mayor que cero con hasta dos decimales.</string>
+    <string name="finance_transaction_save_error">No se pudo guardar el movimiento. Inténtalo de nuevo.</string>
+    <string name="finance_balance_overflow">El balance supera el límite que puede representarse con precisión.</string>
+    <string name="finance_balance_error">No se pudo calcular el balance.</string>
+    <string name="finance_income">Ingreso</string>
+    <string name="finance_expense">Gasto</string>
+    <string name="finance_save">Guardar Transacción</string>
+    <string name="finance_recent_title">Movimientos Recientes</string>
+    <string name="finance_add_movement">Añadir movimiento</string>
+    <string name="finance_movement_type">Tipo de movimiento</string>
+    <string name="finance_empty_title">Aún no hay movimientos</string>
+    <string name="finance_empty_message">Añade un ingreso o un gasto para empezar a llevar tu cuenta.</string>
+
+    <!-- Gestión de usuarios: pantalla de acceso -->
+    <string name="auth_title_login">Iniciar sesión</string>
+    <string name="auth_title_register">Crear cuenta</string>
+    <string name="auth_name">Nombre</string>
+    <string name="auth_submit_login">Entrar</string>
+    <string name="auth_submit_register">Registrarme</string>
+    <string name="auth_switch_to_register">¿No tienes cuenta? Regístrate</string>
+    <string name="auth_switch_to_login">¿Ya tienes cuenta? Inicia sesión</string>
+    <string name="auth_forgot_password">¿Olvidaste tu contraseña?</string>
+    <string name="auth_reset_sent">Te hemos enviado un correo para restablecer tu contraseña.</string>
+    <string name="auth_confirm_password">Repetir contraseña</string>
+
+    <!-- Gestión de usuarios: errores -->
+    <string name="auth_error_empty_name">Introduce tu nombre.</string>
+    <string name="auth_error_invalid_email">El correo electrónico no es válido.</string>
+    <string name="auth_error_empty_password">Introduce la contraseña.</string>
+    <string name="auth_error_weak_password">La contraseña debe tener al menos 6 caracteres.</string>
+    <string name="auth_error_invalid_credentials">Correo o contraseña incorrectos.</string>
+    <string name="auth_error_email_in_use">Ya existe una cuenta con ese correo.</string>
+    <string name="auth_error_network">Sin conexión. Comprueba tu red e inténtalo de nuevo.</string>
+    <string name="auth_error_too_many_requests">Demasiados intentos. Espera un momento y vuelve a probar.</string>
+    <string name="auth_error_recent_login">Por seguridad, vuelve a iniciar sesión para hacer este cambio.</string>
+    <string name="auth_error_not_logged_in">No hay ninguna sesión iniciada.</string>
+    <string name="auth_error_unknown">Ha ocurrido un error inesperado. Inténtalo de nuevo.</string>
+    <string name="auth_error_passwords_mismatch">Las contraseñas no coinciden.</string>
+
+    <!-- Ajustes -->
+    <string name="settings_account">Cuenta</string>
+    <string name="settings_back">Volver</string>
+    <string name="settings_guest_message">Estás usando la app sin cuenta. Inicia sesión para tener tu perfil.</string>
+    <string name="settings_sign_in">Iniciar sesión o registrarme</string>
+    <string name="settings_logout">Cerrar sesión</string>
+    <string name="settings_delete_account">Eliminar cuenta</string>
+    <string name="settings_delete_account_message">Se eliminará tu cuenta y tu perfil. Esta acción no se puede deshacer. Introduce tu contraseña para confirmar.</string>
+    <string name="settings_edit_name">Cambiar nombre</string>
+    <string name="settings_edit_name_title">Cambiar nombre</string>
+    <string name="settings_user_fallback_name">Sin nombre</string>
+
+    <!-- Ajustes: cuenta -->
+    <string name="account_personal_data">Datos personales</string>
+    <string name="account_field_name">Nombre</string>
+    <string name="account_field_email">Correo electrónico</string>
+    <string name="account_field_password">Contraseña</string>
+    <string name="account_password_mask">••••••••</string>
+    <string name="account_danger_zone">Zona de peligro</string>
+    <string name="account_change_email_title">Cambiar correo</string>
+    <string name="account_change_password_title">Cambiar contraseña</string>
+    <string name="account_new_email">Nuevo correo electrónico</string>
+    <string name="account_current_password">Contraseña actual</string>
+    <string name="account_new_password">Nueva contraseña</string>
+    <string name="account_email_verification_sent">Te hemos enviado un enlace a %1$s. El correo cambiará cuando lo confirmes.</string>
+    <string name="account_password_changed">Contraseña actualizada.</string>
+
+    <!-- Ajustes: preferencias -->
+    <string name="settings_user_settings">Ajustes de usuario</string>
+    <string name="settings_user_settings_summary">Cambio de nombre, correo, contraseña</string>
+    <string name="settings_preferences">Preferencias</string>
+    <string name="settings_appearance">Apariencia</string>
+    <string name="settings_appearance_summary">Tema y colores</string>
+    <string name="settings_accessibility">Accesibilidad</string>
+    <string name="settings_accessibility_summary">Contraste, tamaño texto, animaciones</string>
+    <string name="settings_reset">Restablecer preferencias</string>
+    <string name="settings_reset_done">Preferencias restablecidas a sus valores por defecto.</string>
+
+    <!-- Ajustes: apariencia -->
+    <string name="settings_theme_title">Tema</string>
+    <string name="settings_theme_system">Seguir el sistema</string>
+    <string name="settings_theme_light">Claro</string>
+    <string name="settings_theme_dark">Oscuro</string>
+    <string name="settings_dynamic_color">Colores dinámicos</string>
+    <string name="settings_dynamic_color_description">Usa los colores de tu fondo de pantalla.</string>
+    <string name="settings_dynamic_color_unavailable">No disponible con el alto contraste activado.</string>
+
+    <!-- Ajustes: accesibilidad -->
+    <string name="settings_high_contrast">Alto contraste</string>
+    <string name="settings_high_contrast_description">Aumenta el contraste de textos, bordes y botones.</string>
+    <string name="settings_text_size_title">Tamaño del texto</string>
+    <string name="settings_text_size_normal">Normal (100 %)</string>
+    <string name="settings_text_size_large">Grande (115 %)</string>
+    <string name="settings_text_size_extra_large">Muy grande (130 %)</string>
+    <string name="settings_text_size_maximum">Máximo (150 %)</string>
+    <string name="settings_text_size_sample">Así se verá el texto en toda la aplicación.</string>
+    <string name="settings_reduce_motion">Reducir animaciones</string>
+    <string name="settings_reduce_motion_description">Quita las transiciones entre pantallas.</string>
+
+    <!-- Ajustes: confirmaciones -->
+    <string name="settings_logout_confirm_title">Cerrar sesión</string>
+    <string name="settings_logout_confirm_message">¿Estás seguro de que quieres cerrar sesión?</string>
+    <string name="settings_reset_confirm_title">Restablecer preferencias</string>
+    <string name="settings_reset_confirm_message">¿Estás seguro? El tema, el contraste, el tamaño del texto y las animaciones volverán a sus valores por defecto.</string>
+    <string name="settings_reset_confirm_action">Restablecer</string>
+
+    <!-- Ajustes: deshacer -->
+    <string name="settings_reset_undo">Deshacer</string>
+    <string name="settings_reset_already_default">Las preferencias ya tienen sus valores por defecto.</string>
+
+    <!-- Compartir grupos por correo -->
+    <string name="group_invite_action">Invitar por correo</string>
+    <string name="group_invite_title">Invitar al grupo</string>
+    <string name="group_invite_message">Introduce el correo de la persona que quieres invitar.</string>
+    <string name="group_invite_email_label">Correo electrónico</string>
+    <string name="group_invite_send">Invitar</string>
+    <string name="group_invite_sent">Invitación enviada a %1$s.</string>
+    <string name="group_invite_invalid_email">Introduce un correo electrónico válido.</string>
+    <string name="group_invite_self">No puedes invitarte a ti mismo.</string>
+    <string name="group_invite_not_logged_in">Inicia sesión para compartir el grupo.</string>
+    <string name="group_invite_not_found">No se encontró el grupo.</string>
+    <string name="group_invite_user_not_registered">Ese correo no pertenece a ningún usuario registrado en PocketSplit.</string>
+    <string name="group_invite_not_synced">El grupo aún se está sincronizando. Inténtalo de nuevo en unos segundos.</string>
+    <string name="group_invite_error">No se pudo enviar la invitación. Comprueba tu conexión.</string>
+    <string name="group_members_count">Compartido con %1$d personas</string>
+    <string name="group_participant_linked">Cuenta vinculada</string>
+    <string name="group_identity_title">¿Quién eres en este grupo?</string>
+    <string name="group_identity_message">Elige tu nombre para que tus gastos se asocien a tu cuenta.</string>
+    <string name="group_identity_new">No estoy en la lista</string>
+    <string name="group_identity_later">Más tarde</string>
+    <string name="group_identity_error">No se pudo guardar tu elección.</string>
+
+    <!-- Invitaciones recibidas -->
+    <string name="group_invitation_title">Invitación a «%1$s»</string>
+    <string name="group_invitation_from">%1$s te invita a unirte a su grupo</string>
+    <string name="group_invitation_from_unknown">Te han invitado a un grupo compartido</string>
+    <string name="group_invitation_accept">Aceptar</string>
+    <string name="group_invitation_decline">Rechazar</string>
+    <string name="group_invitation_error">No se pudo responder a la invitación. Comprueba tu conexión e inténtalo de nuevo.</string>
+
+    <!-- Sincronización -->
+    <plurals name="sync_pending_changes">
+        <item quantity="one">%d cambio pendiente de sincronizar</item>
+        <item quantity="other">%d cambios pendientes de sincronizar</item>
+    </plurals>
+    <string name="sync_refresh_failed">Sin conexión con el servidor. Se sincronizará automáticamente al reconectar.</string>
+
 </resources>
